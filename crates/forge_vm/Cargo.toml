@@ -1,0 +1,9 @@
+[package]
+name = "forge_vm"
+description = "BlockForge bytecode VM: coroutine scheduler, clones, events"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+forge_lang.workspace = true

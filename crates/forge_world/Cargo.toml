@@ -1,0 +1,10 @@
+[package]
+name = "forge_world"
+description = "BlockForge engine core: entities, input, collisions, dialogue — renderer-agnostic and headless-testable"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+forge_lang.workspace = true
+forge_vm.workspace = true

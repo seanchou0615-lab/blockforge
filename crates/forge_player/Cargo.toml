@@ -1,0 +1,19 @@
+[package]
+name = "forge_player"
+description = "BlockForge 2D/VN desktop player powered by winit + wgpu instanced rendering"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "forge_player"
+path = "src/main.rs"
+
+[dependencies]
+forge_lang.workspace = true
+forge_vm.workspace = true
+forge_world.workspace = true
+bytemuck = { version = "1.18", features = ["derive"] }
+pollster = "0.4"
+wgpu = "24"
+winit = "0.30"

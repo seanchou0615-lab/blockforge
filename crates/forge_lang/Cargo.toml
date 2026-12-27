@@ -1,0 +1,10 @@
+[package]
+name = "forge_lang"
+description = "BlockForge block language: AST, text script parser/printer, compiler to bytecode"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/forge_lang",
+    "crates/forge_vm",
+    "crates/forge_world",
+    "crates/forge_cli",
+    "crates/forge_player",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+
+[workspace.dependencies]
+forge_lang = { path = "crates/forge_lang" }
+forge_vm = { path = "crates/forge_vm" }
+forge_world = { path = "crates/forge_world" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Keep dev builds usable for a real-time game loop.
+[profile.dev.package."*"]
+opt-level = 2
