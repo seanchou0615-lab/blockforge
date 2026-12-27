@@ -1,0 +1,2368 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BlockForge Studio — 積木／腳本遊戲引擎網頁版</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    .bf-block {
+      border-radius: 8px;
+      border-left-width: 4px;
+      transition: transform 120ms ease, box-shadow 120ms ease;
+    }
+    .bf-block:hover {
+      box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 10%, transparent);
+    }
+    .bf-pill {
+      background: var(--background);
+      color: var(--foreground);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      min-width: 36px;
+    }
+    .bf-pill:focus {
+      outline: 2px solid var(--primary);
+      outline-offset: -1px;
+    }
+    .bf-c-body {
+      border-left: 2px dashed var(--border);
+      margin-left: 12px;
+      padding-left: 10px;
+    }
+    .bf-cat-event  { border-left-color: #d97706; background: color-mix(in srgb, #d97706 11%, var(--card)); }
+    .bf-cat-ctrl   { border-left-color: #ca8a04; background: color-mix(in srgb, #ca8a04 10%, var(--card)); }
+    .bf-cat-motion { border-left-color: #2563eb; background: color-mix(in srgb, #2563eb 10%, var(--card)); }
+    .bf-cat-looks  { border-left-color: #0891b2; background: color-mix(in srgb, #0891b2 10%, var(--card)); }
+    .bf-cat-novel  { border-left-color: #059669; background: color-mix(in srgb, #059669 10%, var(--card)); }
+    .bf-cat-var    { border-left-color: #ea580c; background: color-mix(in srgb, #ea580c 10%, var(--card)); }
+    .bf-cat-fn     { border-left-color: #db2777; background: color-mix(in srgb, #db2777 10%, var(--card)); }
+
+    .tab-btn[data-active="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .stage-canvas {
+      aspect-ratio: 16 / 9;
+      width: 100%;
+      display: block;
+      touch-action: none;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .code-area {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+      tab-size: 4;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <div class="max-w-[1440px] mx-auto p-3 sm:p-4 space-y-3 min-w-0">
+
+    <!-- Top Header / Toolbar -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm shrink-0">BF</div>
+        <div class="min-w-0">
+          <h1 class="text-sm font-semibold tracking-tight leading-tight truncate">BlockForge Studio</h1>
+          <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate">積木 ↔ 文字腳本雙模編譯器・協程虛擬機・2D / 視覺小說 / 3D 舞台</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
+          <span>範例</span>
+          <select id="exampleSelect" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs font-medium">
+            <option value="breakout">2D 打磚塊 (Breakout)</option>
+            <option value="vn">視覺小說分支 (Visual Novel)</option>
+            <option value="cube3d">3D 互動星體立方 (3D Projection)</option>
+            <option value="stress">彈幕分身壓測 (500 Clones)</option>
+          </select>
+        </label>
+
+        <button id="btnRun" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 cursor-pointer">▶ 編譯並執行</button>
+        <button id="btnPause" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-xs font-medium hover:opacity-90 cursor-pointer">⏸ 暫停</button>
+        <button id="btnExportBf" class="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:bg-[var(--sidebar)] cursor-pointer">匯出 .bf</button>
+        <button id="btnExportJson" class="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:bg-[var(--sidebar)] cursor-pointer">匯出 .bfproj</button>
+      </div>
+    </header>
+
+    <!-- Diagnostics Banner -->
+    <div id="errorBanner" class="hidden rounded-xl border border-[var(--error)] bg-[var(--card)] px-3 py-2 text-xs text-[var(--error)] font-mono whitespace-pre-wrap"></div>
+
+    <!-- Main Responsive Split: Left Editor + Right Live Stage -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start min-w-0">
+
+      <!-- Left: Dual-Mode Editor + Bytecode Inspector -->
+      <section class="lg:col-span-6 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden min-w-0 flex flex-col">
+        <!-- Editor Tabs -->
+        <div class="px-3 py-2 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 bg-[var(--sidebar)]">
+          <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+            <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="blocks" data-active="true">積木編輯器</button>
+            <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="script" data-active="false">文字腳本 (.bf)</button>
+            <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="bytecode" data-active="false">位元組碼 (Bytecode)</button>
+            <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="json" data-active="false">積木樹 (.bfproj)</button>
+          </div>
+          <span id="compileBadge" class="text-xs font-mono text-[var(--success)]">已編譯</span>
+        </div>
+
+        <!-- TAB 1: Visual Block Editor -->
+        <div id="pane-blocks" class="p-3 space-y-3">
+          <!-- Sprite Selector + Globals -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
+            <div id="spriteTabs" class="flex flex-wrap items-center gap-1.5"></div>
+            <button id="btnAddSprite" class="px-2 py-1 rounded-md border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer">+ 新增角色</button>
+          </div>
+
+          <!-- Palette: Click to append block to selected script -->
+          <div class="bg-[var(--sidebar)] border border-[var(--border)] rounded-lg p-2 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-medium text-[var(--muted-foreground)]">積木面板（點擊加入至目前腳本）</span>
+              <span id="targetScriptLabel" class="text-xs font-mono text-[var(--foreground)]"></span>
+            </div>
+            <div id="blockPalette" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <!-- Globals + Sprite Vars -->
+          <div id="varsSection" class="space-y-1.5"></div>
+
+          <!-- Scripts Block Canvas -->
+          <div id="blocksCanvas" class="space-y-3 max-h-[520px] overflow-y-auto pr-1"></div>
+        </div>
+
+        <!-- TAB 2: Text Script (.bf) -->
+        <div id="pane-script" class="hidden p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+            <span>支援與 Rust <code class="font-mono text-[var(--code-foreground)]">forge_lang</code> 100% 相容的 <code class="font-mono text-[var(--code-foreground)]">.bf</code> 語法</span>
+            <button id="btnSyncFromText" class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium cursor-pointer">解析並同步積木</button>
+          </div>
+          <textarea id="scriptEditor" spellcheck="false" rows="24" class="code-area w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg p-3 resize-y focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"></textarea>
+        </div>
+
+        <!-- TAB 3: Bytecode Disassembly -->
+        <div id="pane-bytecode" class="hidden p-3 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+            <span>已啟用常數折疊 (Constant Folding) 與死碼消除 (DCE)</span>
+            <span id="bytecodeSummary" class="font-mono text-[var(--foreground)]"></span>
+          </div>
+          <pre id="bytecodeView" class="code-area bg-[var(--background)] text-[var(--code-foreground)] border border-[var(--border)] rounded-lg p-3 overflow-auto max-h-[560px] m-0"></pre>
+        </div>
+
+        <!-- TAB 4: JSON AST (.bfproj) -->
+        <div id="pane-json" class="hidden p-3 space-y-2">
+          <div class="flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+            <span>可由桌面版 <code class="font-mono text-[var(--code-foreground)]">forge_player</code> 與 <code class="font-mono text-[var(--code-foreground)]">forge_cli</code> 直接載入</span>
+            <button id="btnCopyJson" class="px-2.5 py-1 rounded-md border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer">複製 JSON</button>
+          </div>
+          <pre id="jsonView" class="code-area bg-[var(--background)] text-[var(--code-foreground)] border border-[var(--border)] rounded-lg p-3 overflow-auto max-h-[560px] m-0"></pre>
+        </div>
+      </section>
+
+      <!-- Right: Live Stage + Telemetry + Controls + Console -->
+      <section class="lg:col-span-6 space-y-3 min-w-0">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
+          <!-- Stage Header / Metrics -->
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+              <span class="font-semibold">即時舞台 (960×540)</span>
+              <span id="stageHint" class="text-[var(--muted-foreground)]">點擊舞台聚焦後可用鍵盤操作</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-3 font-mono tabular-nums text-[var(--muted-foreground)]">
+              <span>FPS <strong id="statFps" class="text-[var(--foreground)]">60</strong></span>
+              <span>實體 <strong id="statInst" class="text-[var(--foreground)]">0</strong></span>
+              <span>協程 <strong id="statThr" class="text-[var(--foreground)]">0</strong></span>
+              <span>指令 <strong id="statOps" class="text-[var(--foreground)]">0</strong></span>
+            </div>
+          </div>
+
+          <!-- Canvas -->
+          <div class="relative">
+            <canvas id="stage" width="960" height="540" tabindex="0" class="stage-canvas focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"></canvas>
+          </div>
+
+          <!-- Touch / Quick Input Pad + Live Globals -->
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button data-vkey="left"  class="vkey-btn px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-mono select-none cursor-pointer">◀ 左</button>
+              <button data-vkey="right" class="vkey-btn px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-mono select-none cursor-pointer">右 ▶</button>
+              <button data-vkey="up"    class="vkey-btn px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-mono select-none cursor-pointer">▲ 上</button>
+              <button data-vkey="down"  class="vkey-btn px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-mono select-none cursor-pointer">▼ 下</button>
+              <button data-vkey="space" class="vkey-btn px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-xs font-medium select-none cursor-pointer">Space / 推進對話</button>
+            </div>
+            <div id="globalsBar" class="flex flex-wrap items-center gap-2 text-xs font-mono"></div>
+          </div>
+        </div>
+
+        <!-- Console Output -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-semibold">主控台輸出 / 對話紀錄</span>
+            <button id="btnClearLog" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">清除</button>
+          </div>
+          <div id="consoleLog" class="code-area bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5 h-36 overflow-y-auto text-xs space-y-0.5"></div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+<script>
+// ============================================================================
+// 1. EXAMPLES (100% compatible with Rust forge_lang / forge_player)
+// ============================================================================
+const EXAMPLES = {
+  breakout: `// 2D 打磚塊範例（左右方向鍵或 A/D 移動擋板，空白鍵發球）
+global score = 0
+global lives = 3
+
+sprite Paddle {
+    var speed = 440
+
+    when start {
+        set_background(18, 22, 32)
+        set_shape("rect")
+        set_size(130, 18)
+        set_color(72, 175, 255)
+        goto(0, -230)
+    }
+
+    when tick {
+        var dir = 0
+        if key_down("left") or key_down("a") {
+            dir -= 1
+        }
+        if key_down("right") or key_down("d") {
+            dir += 1
+        }
+        set_x(clamp(x() + dir * speed * dt(), -410, 410))
+        set_text("Score: " + score + "   Lives: " + lives)
+    }
+}
+
+sprite Ball {
+    var active = true
+
+    when start {
+        set_shape("circle")
+        set_size(16, 16)
+        set_color(255, 215, 85)
+        goto(0, -200)
+        set_velocity(230, 310)
+    }
+
+    when key "space" {
+        if not active and lives > 0 {
+            goto(0, -200)
+            set_velocity(random(-220, 220), 310)
+            active = true
+        }
+    }
+
+    when tick {
+        if not active {
+            return
+        }
+        if touching_edge() {
+            if y() - 8 <= -270 {
+                active = false
+                set_velocity(0, 0)
+                lives -= 1
+                print("球落地！剩餘生命：" + lives + "（按 Space 重新發球）")
+                return
+            }
+            bounce_on_edge()
+        }
+        if touching("Paddle") and vy() < 0 {
+            set_velocity(vx() + random(-35, 35), abs(vy()))
+        }
+    }
+}
+
+sprite Brick {
+    when start {
+        hide()
+        var row = 0
+        repeat 4 {
+            var col = 0
+            repeat 9 {
+                goto(-360 + col * 90, 185 - row * 38)
+                set_color(240 - row * 32, 95 + row * 38, 130 + col * 12)
+                clone()
+                col += 1
+            }
+            row += 1
+        }
+    }
+
+    when cloned {
+        show()
+        set_shape("rect")
+        set_size(78, 26)
+        forever {
+            if touching("Ball") {
+                score += 10
+                broadcast "brick_hit"
+                delete_clone()
+            }
+        }
+    }
+}
+`,
+
+  vn: `// 視覺小說分支範例（點擊舞台或按 Space 推進對話，點擊按鈕或按 1/2 選擇）
+global affection = 0
+global route = "未決定"
+
+sprite Director {
+    when start {
+        set_background(24, 28, 42)
+        hide()
+        show_portrait("小夏・微笑", "center")
+        say("小夏", "歡迎來到 BlockForge 網頁工作室！你正在看的是積木編譯出來的視覺小說。")
+        wait until dialog_done()
+
+        say("小夏", "這套引擎支援 2D、視覺小說和 3D 投影。接下來想先玩哪個方向？")
+        wait until dialog_done()
+
+        choice(["做 2D 彈幕與動作遊戲", "繼續擴充視覺小說立繪與分歧", "用積木寫 3D 空間投影"])
+        wait until choice_result() >= 0
+
+        if choice_result() == 0 {
+            affection += 1
+            route = "2D 動作"
+            show_portrait("小夏・開心", "left")
+            say("小夏", "2D 動作最考驗手感！切回上方範例選單試試『2D 打磚塊』或『彈幕壓測』吧。")
+        } else if choice_result() == 1 {
+            affection += 2
+            route = "視覺小說"
+            show_portrait("小夏・得意", "right")
+            say("小夏", "選得好！對話框、分支、角色立繪與 save/load 存檔都內建成標準積木了。")
+        } else {
+            affection += 3
+            route = "3D 探索"
+            show_portrait("小夏・驚喜", "center")
+            say("小夏", "進階玩家！你可以直接在左邊修改積木，或切到『3D 互動星體立方』範例。")
+        }
+        wait until dialog_done()
+
+        save("affection", str(affection))
+        say("系統", "劇情結束！路線：" + route + "｜已存檔好感度：" + load("affection"))
+        wait until dialog_done()
+    }
+}
+`,
+
+  cube3d: `// 3D 互動旋轉立方點陣（完全使用標準 BlockForge 積木語法進行 3D 透視投影！）
+// 方向鍵可加速旋轉，或自動公轉
+global rx = 25
+global ry = 0
+
+sprite Camera3D {
+    when start {
+        set_background(14, 18, 28)
+        hide()
+    }
+
+    when tick {
+        ry += 48 * dt()
+        rx += 22 * dt()
+        if key_down("left")  { ry -= 120 * dt() }
+        if key_down("right") { ry += 120 * dt() }
+        if key_down("up")    { rx -= 120 * dt() }
+        if key_down("down")  { rx += 120 * dt() }
+    }
+}
+
+sprite Voxel {
+    var px = 0
+    var py = 0
+    var pz = 0
+
+    when start {
+        hide()
+        var ix = -1
+        repeat 3 {
+            var iy = -1
+            repeat 3 {
+                var iz = -1
+                repeat 3 {
+                    px = ix * 85
+                    py = iy * 85
+                    pz = iz * 85
+                    clone()
+                    iz += 1
+                }
+                iy += 1
+            }
+            ix += 1
+        }
+    }
+
+    when cloned {
+        show()
+        set_shape("circle")
+        forever {
+            // 繞 Y 軸旋轉
+            var x1 = px * cos(ry) - pz * sin(ry)
+            var z1 = px * sin(ry) + pz * cos(ry)
+            // 繞 X 軸旋轉
+            var y2 = py * cos(rx) - z1 * sin(rx)
+            var z2 = py * sin(rx) + z1 * cos(rx)
+            // 透視投影
+            var depth = z2 + 380
+            var sc = 420 / depth
+            goto(x1 * sc, y2 * sc)
+            var r = clamp(24 * sc, 6, 42)
+            set_size(r, r)
+            set_layer(floor(-z2))
+            var shade = clamp((220 - z2) / 360, 0.25, 1)
+            set_color(floor(80 + 160 * shade), floor(150 + 95 * shade), 255)
+            set_alpha(clamp(shade + 0.15, 0.35, 1))
+        }
+    }
+}
+`,
+
+  stress: `// 500 個並行分身協程壓測（按 Space 再追加 100 顆，方向鍵控制吸力中心）
+global total = 0
+global bounces = 0
+
+sprite Spawner {
+    when start {
+        set_background(14, 17, 24)
+        hide()
+        repeat 300 {
+            clone()
+        }
+    }
+
+    when key "space" {
+        repeat 100 {
+            clone()
+        }
+    }
+
+    when cloned {
+        total += 1
+        show()
+        set_shape("circle")
+        var sz = random(7, 15)
+        set_size(sz, sz)
+        set_color(random(80, 255), random(120, 240), random(160, 255))
+        goto(random(-420, 420), random(-220, 220))
+        set_velocity(random(-220, 220), random(-220, 220))
+        forever {
+            if touching_edge() {
+                bounce_on_edge()
+                bounces += 1
+            }
+        }
+    }
+}
+`
+};
+
+// ============================================================================
+// 2. FORGE_LANG: LEXER, PARSER, PRETTY-PRINTER, COMPILER (mirrors Rust crate)
+// ============================================================================
+const KEYWORDS = new Set([
+  "global","sprite","var","fn","when","if","else","repeat","forever","while",
+  "wait","until","broadcast","stop","return","true","false","and","or","not"
+]);
+const SYMBOLS = [
+  "+=","-=","==","!=","<=",">=","&&","||",
+  "{","}","(",")","[","]",",","=","<",">","+","-","*","/","%","!"
+];
+const PREC = { Or:1, And:2, Eq:3, Ne:3, Lt:3, Le:3, Gt:3, Ge:3, Add:4, Sub:4, Mul:5, Div:5, Mod:5 };
+const OP_SYM = { Add:"+", Sub:"-", Mul:"*", Div:"/", Mod:"%", Eq:"==", Ne:"!=", Lt:"<", Le:"<=", Gt:">", Ge:">=", And:"and", Or:"or" };
+
+const BUILTIN_ARITY = {
+  abs:1, sqrt:1, sin:1, cos:1, tan:1, atan2:2, floor:1, ceil:1, round:1, min:2, max:2,
+  pow:2, clamp:3, random:2, time:0, dt:0, str:1, num:1, len:1, get:2, put:3, push:2,
+  pop:1, insert:3, remove:2, contains:2, index_of:2, join:2, substr:3, split:2, copy:1,
+  clone:0, delete_clone:0, my_id:0, is_clone:0, stop_all:0
+};
+
+const API_ARITY = {
+  goto:2, move:2, forward:1, set_x:1, set_y:1, x:0, y:0, turn:1, set_angle:1, angle:0,
+  set_velocity:2, vx:0, vy:0, bounce_on_edge:0, show:0, hide:0, set_size:2, set_color:3,
+  set_alpha:1, set_shape:1, set_costume:1, set_layer:1, set_text:1, set_background:3,
+  key_down:1, mouse_x:0, mouse_y:0, mouse_down:0, touching:1, touching_edge:0, distance_to:1,
+  screen_width:0, screen_height:0, play_sound:1, stop_sounds:0, camera_goto:2, camera_follow:0,
+  say:2, dialog_done:0, choice:1, choice_result:0, show_portrait:2, hide_portrait:1,
+  load_scene:1, save:2, load:1, print:1
+};
+
+function lex(src) {
+  const toks = [];
+  let i = 0, line = 1, col = 1;
+  const n = src.length;
+  while (i < n) {
+    const c = src[i];
+    const tl = line, tc = col;
+    if (c === "\n") { i++; line++; col = 1; continue; }
+    if (/\s/.test(c) || c === ";") { i++; col++; continue; }
+    if (c === "#" || (c === "/" && src[i + 1] === "/")) {
+      while (i < n && src[i] !== "\n") i++;
+      continue;
+    }
+    if (/[0-9]/.test(c) || (c === "." && /[0-9]/.test(src[i + 1] || ""))) {
+      const start = i;
+      while (i < n && /[0-9._]/.test(src[i])) i++;
+      const text = src.slice(start, i).replace(/_/g, "");
+      const num = Number(text);
+      if (Number.isNaN(num)) throw new Error(`${tl}:${tc}: 無效數字 ${text}`);
+      col += i - start;
+      toks.push({ t: "Num", v: num, line: tl, col: tc });
+      continue;
+    }
+    if (/[A-Za-z_\u4e00-\u9fff]/.test(c)) {
+      const start = i;
+      while (i < n && /[A-Za-z0-9_\u4e00-\u9fff]/.test(src[i])) i++;
+      col += i - start;
+      toks.push({ t: "Ident", v: src.slice(start, i), line: tl, col: tc });
+      continue;
+    }
+    if (c === '"') {
+      i++; col++;
+      let s = "";
+      while (true) {
+        if (i >= n || src[i] === "\n") throw new Error(`${tl}:${tc}: 字串未閉合`);
+        if (src[i] === '"') { i++; col++; break; }
+        if (src[i] === "\\") {
+          const e = src[i + 1] || " ";
+          s += e === "n" ? "\n" : e === "t" ? "\t" : e;
+          i += 2; col += 2;
+        } else {
+          s += src[i++]; col++;
+        }
+      }
+      toks.push({ t: "Str", v: s, line: tl, col: tc });
+      continue;
+    }
+    let matched = false;
+    for (const sym of SYMBOLS) {
+      if (src.startsWith(sym, i)) {
+        toks.push({ t: "Sym", v: sym, line: tl, col: tc });
+        i += sym.length; col += sym.length;
+        matched = true;
+        break;
+      }
+    }
+    if (!matched) throw new Error(`${tl}:${tc}: 無法辨識字元 '${c}'`);
+  }
+  toks.push({ t: "Eof", v: "", line, col });
+  return toks;
+}
+
+function parseProject(src) {
+  const toks = lex(src);
+  let pos = 0;
+  const peek = () => toks[pos];
+  const next = () => { const t = toks[pos]; if (pos < toks.length - 1) pos++; return t; };
+  const err = (m) => { const t = peek(); throw new Error(`${t.line}:${t.col}: ${m}`); };
+  const isSym = (s) => peek().t === "Sym" && peek().v === s;
+  const isKw = (k) => peek().t === "Ident" && peek().v === k;
+  const eatSym = (s) => isSym(s) ? (next(), true) : false;
+  const eatKw = (k) => isKw(k) ? (next(), true) : false;
+  const expectSym = (s) => { if (!eatSym(s)) err(`預期 '${s}'，但看到 '${peek().v || peek().t}'`); };
+  const ident = () => {
+    const t = peek();
+    if (t.t === "Ident" && !KEYWORDS.has(t.v)) { next(); return t.v; }
+    err(`預期名稱，但看到 '${t.v || t.t}'`);
+  };
+  const str = () => {
+    const t = peek();
+    if (t.t === "Str") { next(); return t.v; }
+    err(`預期字串，但看到 '${t.v || t.t}'`);
+  };
+
+  function varDecl() {
+    const name = ident();
+    expectSym("=");
+    return { name, init: expr() };
+  }
+  function parseEvent() {
+    const t = peek();
+    if (t.t !== "Ident") err("預期事件名稱");
+    next();
+    if (t.v === "start") return "Start";
+    if (t.v === "tick") return "Tick";
+    if (t.v === "clicked") return "Clicked";
+    if (t.v === "cloned") return "Cloned";
+    if (t.v === "key") return { Key: str() };
+    if (t.v === "message") return { Message: str() };
+    err(`未知事件 '${t.v}'`);
+  }
+  function block() {
+    expectSym("{");
+    const body = [];
+    while (!eatSym("}")) {
+      if (peek().t === "Eof") err("缺少結尾 '}'");
+      body.push(stmt());
+    }
+    return body;
+  }
+  function args() {
+    expectSym("(");
+    const out = [];
+    if (eatSym(")")) return out;
+    while (true) {
+      out.push(expr());
+      if (eatSym(")")) return out;
+      expectSym(",");
+    }
+  }
+  function ifRest() {
+    const cond = expr();
+    const thenB = block();
+    let elseB = [];
+    if (eatKw("else")) {
+      if (eatKw("if")) elseB = [ifRest()];
+      else elseB = block();
+    }
+    return { If: [cond, thenB, elseB] };
+  }
+  function stmt() {
+    if (eatKw("var")) { const d = varDecl(); return { Local: [d.name, d.init] }; }
+    if (eatKw("if")) return ifRest();
+    if (eatKw("repeat")) { const n = expr(); return { Repeat: [n, block()] }; }
+    if (eatKw("forever")) return { Forever: block() };
+    if (eatKw("while")) { const c = expr(); return { While: [c, block()] }; }
+    if (eatKw("wait")) {
+      if (eatKw("until")) return { WaitUntil: expr() };
+      return { Wait: expr() };
+    }
+    if (eatKw("broadcast")) return { Broadcast: expr() };
+    if (eatKw("stop")) return "Stop";
+    if (isKw("return")) {
+      const ln = peek().line;
+      next();
+      if (peek().line === ln && !isSym("}") && peek().t !== "Eof") {
+        return { Return: expr() };
+      }
+      return { Return: null };
+    }
+    const name = ident();
+    if (eatSym("=")) return { Set: [name, expr()] };
+    if (eatSym("+=")) return { Change: [name, expr()] };
+    if (eatSym("-=")) {
+      const e = expr();
+      const neg = typeof e === "object" && "Num" in e ? { Num: -e.Num } : { Un: ["Neg", e] };
+      return { Change: [name, neg] };
+    }
+    if (isSym("(")) return { Call: [name, args()] };
+    err(`'${name}' 後方預期 '=', '+=', '-=' 或 '('`);
+  }
+  function binOp() {
+    const t = peek();
+    if (t.t === "Sym") {
+      return { "+": "Add", "-": "Sub", "*": "Mul", "/": "Div", "%": "Mod", "==": "Eq", "!=": "Ne", "<": "Lt", "<=": "Le", ">": "Gt", ">=": "Ge", "&&": "And", "||": "Or" }[t.v] || null;
+    }
+    if (t.t === "Ident") return t.v === "and" ? "And" : t.v === "or" ? "Or" : null;
+    return null;
+  }
+  function expr() { return binary(1); }
+  function binary(minPrec) {
+    let lhs = unary();
+    while (true) {
+      const op = binOp();
+      if (!op || PREC[op] < minPrec) break;
+      next();
+      const rhs = binary(PREC[op] + 1);
+      lhs = { Bin: [op, lhs, rhs] };
+    }
+    return lhs;
+  }
+  function unary() {
+    if (eatSym("-")) {
+      const e = unary();
+      return typeof e === "object" && "Num" in e ? { Num: -e.Num } : { Un: ["Neg", e] };
+    }
+    if (eatSym("!") || eatKw("not")) return { Un: ["Not", unary()] };
+    return primary();
+  }
+  function primary() {
+    const t = peek();
+    if (t.t === "Num") { next(); return { Num: t.v }; }
+    if (t.t === "Str") { next(); return { Str: t.v }; }
+    if (eatSym("(")) { const e = expr(); expectSym(")"); return e; }
+    if (eatSym("[")) {
+      const items = [];
+      if (!eatSym("]")) {
+        while (true) {
+          items.push(expr());
+          if (eatSym("]")) break;
+          expectSym(",");
+        }
+      }
+      return { List: items };
+    }
+    if (isKw("true")) { next(); return { Bool: true }; }
+    if (isKw("false")) { next(); return { Bool: false }; }
+    if (t.t === "Ident") {
+      const name = ident();
+      if (isSym("(")) return { Call: [name, args()] };
+      return { Var: name };
+    }
+    err(`預期數值或表達式，但看到 '${t.v || t.t}'`);
+  }
+
+  const project = { globals: [], sprites: [] };
+  while (peek().t !== "Eof") {
+    if (eatKw("global")) project.globals.push(varDecl());
+    else if (eatKw("sprite")) {
+      const name = ident();
+      const sp = { name, vars: [], procs: [], scripts: [] };
+      expectSym("{");
+      while (!eatSym("}")) {
+        if (eatKw("var")) sp.vars.push(varDecl());
+        else if (eatKw("fn")) {
+          const fname = ident();
+          expectSym("(");
+          const params = [];
+          if (!eatSym(")")) {
+            while (true) {
+              params.push(ident());
+              if (eatSym(")")) break;
+              expectSym(",");
+            }
+          }
+          sp.procs.push({ name: fname, params, body: block() });
+        } else if (eatKw("when")) {
+          const ev = parseEvent();
+          sp.scripts.push({ event: ev, body: block() });
+        } else {
+          err("sprite 內部預期 'var'、'fn' 或 'when'");
+        }
+      }
+      project.sprites.push(sp);
+    } else {
+      err("頂層預期 'global' 或 'sprite'");
+    }
+  }
+  return project;
+}
+
+function parseSingleExpr(src) {
+  const wrap = `sprite _T { when start { print(${src}) } }`;
+  const p = parseProject(wrap);
+  return p.sprites[0].scripts[0].body[0].Call[1][0];
+}
+
+function quoteStr(s) {
+  return '"' + String(s).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\n/g, "\\n").replace(/\t/g, "\\t") + '"';
+}
+function fmtNum(n) {
+  return Number.isInteger(n) && Math.abs(n) < 1e15 ? String(n) : String(n);
+}
+function printEvent(ev) {
+  if (ev === "Start") return "start";
+  if (ev === "Tick") return "tick";
+  if (ev === "Clicked") return "clicked";
+  if (ev === "Cloned") return "cloned";
+  if (ev.Key !== undefined) return `key ${quoteStr(ev.Key)}`;
+  if (ev.Message !== undefined) return `message ${quoteStr(ev.Message)}`;
+  return "start";
+}
+function printExpr(e, parent = 0) {
+  if ("Num" in e) {
+    const s = fmtNum(e.Num);
+    return e.Num < 0 && parent > 5 ? `(${s})` : s;
+  }
+  if ("Str" in e) return quoteStr(e.Str);
+  if ("Bool" in e) return String(e.Bool);
+  if ("Var" in e) return e.Var;
+  if ("List" in e) return `[${e.List.map(x => printExpr(x, 0)).join(", ")}]`;
+  if ("Call" in e) return `${e.Call[0]}(${e.Call[1].map(x => printExpr(x, 0)).join(", ")})`;
+  if ("Un" in e) {
+    return e.Un[0] === "Neg" ? `-${printExpr(e.Un[1], 6)}` : `not ${printExpr(e.Un[1], 6)}`;
+  }
+  if ("Bin" in e) {
+    const [op, l, r] = e.Bin;
+    const p = PREC[op];
+    const s = `${printExpr(l, p)} ${OP_SYM[op]} ${printExpr(r, p + 1)}`;
+    return p < parent ? `(${s})` : s;
+  }
+  return "0";
+}
+function printBlock(body, level) {
+  if (!body.length) return "{}";
+  const pad = "    ".repeat(level + 1);
+  const endPad = "    ".repeat(level);
+  return "{\n" + body.map(s => pad + printStmt(s, level + 1)).join("\n") + "\n" + endPad + "}";
+}
+function printStmt(s, level) {
+  if (s === "Stop") return "stop";
+  if ("Local" in s) return `var ${s.Local[0]} = ${printExpr(s.Local[1])}`;
+  if ("Set" in s) return `${s.Set[0]} = ${printExpr(s.Set[1])}`;
+  if ("Change" in s) return `${s.Change[0]} += ${printExpr(s.Change[1])}`;
+  if ("If" in s) {
+    const [c, t, e] = s.If;
+    let out = `if ${printExpr(c)} ${printBlock(t, level)}`;
+    if (e.length === 1 && typeof e[0] === "object" && "If" in e[0]) {
+      out += " else " + printStmt(e[0], level);
+    } else if (e.length > 0) {
+      out += " else " + printBlock(e, level);
+    }
+    return out;
+  }
+  if ("Repeat" in s) return `repeat ${printExpr(s.Repeat[0])} ${printBlock(s.Repeat[1], level)}`;
+  if ("Forever" in s) return `forever ${printBlock(s.Forever, level)}`;
+  if ("While" in s) return `while ${printExpr(s.While[0])} ${printBlock(s.While[1], level)}`;
+  if ("Wait" in s) return `wait ${printExpr(s.Wait)}`;
+  if ("WaitUntil" in s) return `wait until ${printExpr(s.WaitUntil)}`;
+  if ("Broadcast" in s) return `broadcast ${printExpr(s.Broadcast)}`;
+  if ("Return" in s) return s.Return === null ? "return" : `return ${printExpr(s.Return)}`;
+  if ("Call" in s) return `${s.Call[0]}(${s.Call[1].map(x => printExpr(x)).join(", ")})`;
+  return "";
+}
+function printProject(proj) {
+  const lines = [];
+  for (const g of proj.globals) lines.push(`global ${g.name} = ${printExpr(g.init)}`);
+  for (let i = 0; i < proj.sprites.length; i++) {
+    const sp = proj.sprites[i];
+    if (i > 0 || proj.globals.length > 0) lines.push("");
+    lines.push(`sprite ${sp.name} {`);
+    let first = true;
+    const sep = () => { if (!first) lines.push(""); first = false; };
+    if (sp.vars.length) {
+      sep();
+      for (const v of sp.vars) lines.push(`    var ${v.name} = ${printExpr(v.init)}`);
+    }
+    for (const p of sp.procs) {
+      sep();
+      lines.push(`    fn ${p.name}(${p.params.join(", ")}) ${printBlock(p.body, 1)}`);
+    }
+    for (const sc of sp.scripts) {
+      sep();
+      lines.push(`    when ${printEvent(sc.event)} ${printBlock(sc.body, 1)}`);
+    }
+    lines.push("}");
+  }
+  return lines.join("\n") + "\n";
+}
+
+// Constant folding & compiler to compact bytecode
+function foldExpr(e) {
+  if ("Bin" in e) {
+    const op = e.Bin[0], l = foldExpr(e.Bin[1]), r = foldExpr(e.Bin[2]);
+    if ("Num" in l && "Num" in r) {
+      const a = l.Num, b = r.Num;
+      if (op === "Add") return { Num: a + b };
+      if (op === "Sub") return { Num: a - b };
+      if (op === "Mul") return { Num: a * b };
+      if (op === "Div" && b !== 0) return { Num: a / b };
+      if (op === "Lt") return { Bool: a < b };
+      if (op === "Le") return { Bool: a <= b };
+      if (op === "Gt") return { Bool: a > b };
+      if (op === "Ge") return { Bool: a >= b };
+      if (op === "Eq") return { Bool: a === b };
+      if (op === "Ne") return { Bool: a !== b };
+    }
+    if (op === "Add" && "Str" in l && "Str" in r) return { Str: l.Str + r.Str };
+    if (op === "And" && "Bool" in l && "Bool" in r) return { Bool: l.Bool && r.Bool };
+    if (op === "Or" && "Bool" in l && "Bool" in r) return { Bool: l.Bool || r.Bool };
+    if (op === "And" && "Bool" in l && !l.Bool) return { Bool: false };
+    if (op === "Or" && "Bool" in l && l.Bool) return { Bool: true };
+    return { Bin: [op, l, r] };
+  }
+  if ("Un" in e) {
+    const inner = foldExpr(e.Un[1]);
+    if (e.Un[0] === "Neg" && "Num" in inner) return { Num: -inner.Num };
+    if (e.Un[0] === "Not" && "Bool" in inner) return { Bool: !inner.Bool };
+    return { Un: [e.Un[0], inner] };
+  }
+  if ("List" in e) return { List: e.List.map(foldExpr) };
+  if ("Call" in e) return { Call: [e.Call[0], e.Call[1].map(foldExpr)] };
+  return e;
+}
+function constVal(e) {
+  if ("Num" in e) return e.Num;
+  if ("Str" in e) return e.Str;
+  if ("Bool" in e) return e.Bool;
+  if ("List" in e) {
+    const arr = [];
+    for (const it of e.List) {
+      const v = constVal(it);
+      if (v === undefined) return undefined;
+      arr.push(v);
+    }
+    return arr;
+  }
+  return undefined;
+}
+
+function compileProject(proj) {
+  const errors = [];
+  const globals = [];
+  const globalIdx = new Map();
+  for (const g of proj.globals) {
+    if (globalIdx.has(g.name)) errors.push(`global ${g.name}: 重複宣告`);
+    globalIdx.set(g.name, globals.length);
+    const cv = constVal(foldExpr(g.init));
+    if (cv === undefined) errors.push(`global ${g.name}: 初始值必須為常數`);
+    globals.push({ name: g.name, init: cv === undefined ? null : cv });
+  }
+
+  const sprites = [];
+  const seenSp = new Set();
+  for (const sp of proj.sprites) {
+    if (seenSp.has(sp.name)) errors.push(`sprite ${sp.name}: 角色名稱重複`);
+    seenSp.add(sp.name);
+
+    const vars = [];
+    const varIdx = new Map();
+    for (const v of sp.vars) {
+      if (varIdx.has(v.name)) errors.push(`sprite ${sp.name} / var ${v.name}: 重複宣告`);
+      varIdx.set(v.name, vars.length);
+      const cv = constVal(foldExpr(v.init));
+      if (cv === undefined) errors.push(`sprite ${sp.name} / var ${v.name}: 初始值必須為常數`);
+      vars.push({ name: v.name, init: cv === undefined ? null : cv });
+    }
+    const procIdx = new Map();
+    sp.procs.forEach((p, idx) => {
+      if (procIdx.has(p.name)) errors.push(`sprite ${sp.name} / fn ${p.name}: 重複定義`);
+      if (p.name in BUILTIN_ARITY || p.name in API_ARITY) errors.push(`sprite ${sp.name} / fn ${p.name}: 與內建積木撞名`);
+      procIdx.set(p.name, { id: idx, arity: p.params.length });
+    });
+
+    function compileChunk(name, loc, params, body, isProc) {
+      const code = [];
+      const consts = [];
+      const constMap = new Map();
+      const locals = new Map();
+      let nLocals = 0;
+
+      const emit = (op) => { code.push(op); return code.length - 1; };
+      const here = () => code.length;
+      const newLocal = () => nLocals++;
+      const declare = (n) => locals.has(n) ? locals.get(n) : (locals.set(n, nLocals), nLocals++);
+      const addConst = (v) => {
+        const key = (typeof v) + ":" + String(v);
+        if (constMap.has(key)) return constMap.get(key);
+        const idx = consts.length;
+        consts.push(v);
+        constMap.set(key, idx);
+        return idx;
+      };
+      const resolve = (n) => {
+        if (locals.has(n)) return ["L", locals.get(n)];
+        if (varIdx.has(n)) return ["V", varIdx.get(n)];
+        if (globalIdx.has(n)) return ["G", globalIdx.get(n)];
+        errors.push(`${loc}: 未知變數 '${n}'`);
+        return null;
+      };
+      const emitLoad = (slot) => emit([slot[0] === "L" ? "LoadLocal" : slot[0] === "V" ? "LoadVar" : "LoadGlobal", slot[1]]);
+      const emitStore = (slot) => emit([slot[0] === "L" ? "StoreLocal" : slot[0] === "V" ? "StoreVar" : "StoreGlobal", slot[1]]);
+
+      for (const p of params) declare(p);
+
+      function compileBlock(stmts) {
+        for (const s of stmts) {
+          compileStmt(s);
+          if (s === "Stop" || (typeof s === "object" && ("Return" in s || "Forever" in s))) break;
+        }
+      }
+      function compileCall(cname, cargs) {
+        let opKind, arity, id = cname;
+        if (procIdx.has(cname)) {
+          opKind = "CallProc";
+          id = procIdx.get(cname).id;
+          arity = procIdx.get(cname).arity;
+        } else if (cname in BUILTIN_ARITY) {
+          opKind = "CallBuiltin";
+          arity = BUILTIN_ARITY[cname];
+        } else if (cname in API_ARITY) {
+          opKind = "CallHost";
+          arity = API_ARITY[cname];
+        } else {
+          errors.push(`${loc}: 未知積木 '${cname}'`);
+          emit(["Nil"]);
+          return;
+        }
+        if (cargs.length !== arity) {
+          errors.push(`${loc}: '${cname}' 需要 ${arity} 個參數，但收到 ${cargs.length} 個`);
+          emit(["Nil"]);
+          return;
+        }
+        for (const a of cargs) compileExpr(a);
+        emit([opKind, id, cargs.length]);
+      }
+      function compileExpr(raw) {
+        const e = foldExpr(raw);
+        compileFolded(e);
+      }
+      function compileFolded(e) {
+        if ("Num" in e) { emit(["Const", addConst(e.Num)]); return; }
+        if ("Str" in e) { emit(["Const", addConst(e.Str)]); return; }
+        if ("Bool" in e) { emit([e.Bool ? "True" : "False"]); return; }
+        if ("Var" in e) {
+          const sl = resolve(e.Var);
+          if (sl) emitLoad(sl); else emit(["Nil"]);
+          return;
+        }
+        if ("List" in e) {
+          for (const it of e.List) compileFolded(it);
+          emit(["MakeList", e.List.length]);
+          return;
+        }
+        if ("Un" in e) {
+          compileFolded(e.Un[1]);
+          emit([e.Un[0]]);
+          return;
+        }
+        if ("Bin" in e) {
+          const [op, l, r] = e.Bin;
+          if (op === "And") {
+            compileFolded(l);
+            const j = emit(["AndJump", 0]);
+            compileFolded(r);
+            code[j][1] = here();
+            return;
+          }
+          if (op === "Or") {
+            compileFolded(l);
+            const j = emit(["OrJump", 0]);
+            compileFolded(r);
+            code[j][1] = here();
+            return;
+          }
+          compileFolded(l);
+          compileFolded(r);
+          emit([op]);
+          return;
+        }
+        if ("Call" in e) compileCall(e.Call[0], e.Call[1]);
+      }
+      function compileStmt(s) {
+        if (s === "Stop") { emit(["Stop"]); return; }
+        if ("Local" in s) {
+          compileExpr(s.Local[1]);
+          emit(["StoreLocal", declare(s.Local[0])]);
+          return;
+        }
+        if ("Set" in s) {
+          compileExpr(s.Set[1]);
+          const sl = resolve(s.Set[0]);
+          if (sl) emitStore(sl);
+          return;
+        }
+        if ("Change" in s) {
+          const sl = resolve(s.Change[0]);
+          if (sl) {
+            emitLoad(sl);
+            compileExpr(s.Change[1]);
+            emit(["Add"]);
+            emitStore(sl);
+          }
+          return;
+        }
+        if ("If" in s) {
+          const c = foldExpr(s.If[0]);
+          if ("Bool" in c) {
+            compileBlock(c.Bool ? s.If[1] : s.If[2]);
+            return;
+          }
+          compileFolded(c);
+          const jf = emit(["JumpIfFalse", 0]);
+          compileBlock(s.If[1]);
+          if (s.If[2].length === 0) {
+            code[jf][1] = here();
+          } else {
+            const je = emit(["Jump", 0]);
+            code[jf][1] = here();
+            compileBlock(s.If[2]);
+            code[je][1] = here();
+          }
+          return;
+        }
+        if ("Repeat" in s) {
+          const slot = newLocal();
+          compileExpr(s.Repeat[0]);
+          emit(["StoreLocal", slot]);
+          const top = here();
+          const chk = emit(["RepeatNext", slot, 0]);
+          compileBlock(s.Repeat[1]);
+          emit(["Loop", top]);
+          code[chk][2] = here();
+          return;
+        }
+        if ("Forever" in s) {
+          const top = here();
+          compileBlock(s.Forever);
+          emit(["Yield"]);
+          emit(["Jump", top]);
+          return;
+        }
+        if ("While" in s) {
+          const c = foldExpr(s.While[0]);
+          if ("Bool" in c && !c.Bool) return;
+          const top = here();
+          compileFolded(c);
+          const jf = emit(["JumpIfFalse", 0]);
+          compileBlock(s.While[1]);
+          emit(["Loop", top]);
+          code[jf][1] = here();
+          return;
+        }
+        if ("Wait" in s) { compileExpr(s.Wait); emit(["Wait"]); return; }
+        if ("WaitUntil" in s) {
+          const top = here();
+          compileExpr(s.WaitUntil);
+          const jt = emit(["JumpIfTrue", 0]);
+          emit(["Yield"]);
+          emit(["Jump", top]);
+          code[jt][1] = here();
+          return;
+        }
+        if ("Broadcast" in s) { compileExpr(s.Broadcast); emit(["Broadcast"]); return; }
+        if ("Return" in s) {
+          if (!isProc) {
+            if (s.Return !== null) errors.push(`${loc}: 只有 fn 內才能回傳值`);
+            emit(["Stop"]);
+            return;
+          }
+          if (s.Return !== null) compileExpr(s.Return); else emit(["Nil"]);
+          emit(["Return"]);
+          return;
+        }
+        if ("Call" in s) { compileCall(s.Call[0], s.Call[1]); emit(["Pop"]); }
+      }
+
+      compileBlock(body);
+      if (isProc) { emit(["Nil"]); emit(["Return"]); } else { emit(["Stop"]); }
+      return { name, code, consts, nParams: params.length, nLocals };
+    }
+
+    const procs = sp.procs.map(p => compileChunk(p.name, `sprite ${sp.name} / fn ${p.name}`, p.params, p.body, true));
+    const scripts = sp.scripts.map(sc => {
+      const nm = `when ${printEvent(sc.event)}`;
+      return { event: sc.event, chunk: compileChunk(nm, `sprite ${sp.name} / ${nm}`, [], sc.body, false) };
+    });
+    sprites.push({ name: sp.name, vars, procs, scripts });
+  }
+
+  if (errors.length) throw new Error(errors.join("\n"));
+  let opCount = 0;
+  for (const s of sprites) {
+    for (const p of s.procs) opCount += p.code.length;
+    for (const sc of s.scripts) opCount += sc.chunk.code.length;
+  }
+  return { globals, sprites, opCount };
+}
+
+function disasmProgram(prog) {
+  const out = [];
+  prog.globals.forEach((g, i) => out.push(`global[${i}] ${g.name} = ${JSON.stringify(g.init)}`));
+  for (const sp of prog.sprites) {
+    out.push(`\nsprite ${sp.name}`);
+    sp.vars.forEach((v, i) => out.push(`  var[${i}] ${v.name} = ${JSON.stringify(v.init)}`));
+    const dumpChunk = (label, c) => {
+      out.push(`  ${label}  ; params=${c.nParams} locals=${c.nLocals}`);
+      c.code.forEach((op, idx) => {
+        const extra = op[0] === "Const" ? `  ; ${JSON.stringify(c.consts[op[1]])}` : "";
+        const body = op.length === 1 ? op[0] : `${op[0]}(${op.slice(1).join(", ")})`;
+        out.push(`    ${String(idx).padStart(4, "0")} ${body}${extra}`);
+      });
+    };
+    sp.procs.forEach((p, i) => dumpChunk(`proc[${i}] ${p.name}`, p));
+    sp.scripts.forEach(sc => dumpChunk(sc.chunk.name, sc.chunk));
+  }
+  return out.join("\n");
+}
+
+// ============================================================================
+// 3. COROUTINE VM + 2D/VN WORLD RUNTIME (mirrors forge_vm + forge_world)
+// ============================================================================
+const PALETTE = [
+  [66,135,245],[245,87,66],[76,200,120],[245,196,66],
+  [170,102,230],[66,214,214],[240,120,190],[150,150,150]
+];
+const toNum = (v) => {
+  if (typeof v === "number") return v;
+  if (typeof v === "boolean") return v ? 1 : 0;
+  if (typeof v === "string") { const n = Number(v.trim()); return Number.isNaN(n) ? 0 : n; }
+  return 0;
+};
+const isTruthy = (v) => {
+  if (typeof v === "boolean") return v;
+  if (typeof v === "number") return v !== 0 && !Number.isNaN(v);
+  if (typeof v === "string") return v.length > 0 && v !== "false";
+  if (v === null || v === undefined) return false;
+  return true;
+};
+const toStr = (v) => {
+  if (v === null || v === undefined) return "";
+  if (typeof v === "number") return Number.isFinite(v) ? fmtNum(v) : String(v);
+  if (Array.isArray(v)) return `[${v.map(toStr).join(", ")}]`;
+  return String(v);
+};
+const looseEq = (a, b) => {
+  if (typeof a === "number" && typeof b === "number") return a === b;
+  if (a === null && b === null) return true;
+  if (typeof a === "boolean" && typeof b === "boolean") return a === b;
+  const na = typeof a === "number" ? a : typeof a === "string" && a.trim() !== "" && !Number.isNaN(Number(a)) ? Number(a) : null;
+  const nb = typeof b === "number" ? b : typeof b === "string" && b.trim() !== "" && !Number.isNaN(Number(b)) ? Number(b) : null;
+  if (na !== null && nb !== null) return na === nb;
+  return toStr(a).toLowerCase() === toStr(b).toLowerCase();
+};
+const looseCmp = (a, b) => {
+  if (typeof a === "number" && typeof b === "number") return a < b ? -1 : a > b ? 1 : 0;
+  const sa = toStr(a).toLowerCase(), sb = toStr(b).toLowerCase();
+  return sa < sb ? -1 : sa > sb ? 1 : 0;
+};
+const deepCopy = (v) => Array.isArray(v) ? v.map(deepCopy) : v;
+const roundTrig = (v) => { const r = Math.round(v * 1e10) / 1e10; return r === 0 ? 0 : r; };
+
+class ForgeRuntime {
+  constructor(program, onLog) {
+    this.program = program;
+    this.onLog = onLog || (() => {});
+    this.globals = program.globals.map(g => deepCopy(g.init));
+    this.globalNames = program.globals.map(g => g.name);
+    this.sprites = program.sprites.map(s => {
+      const m = { ...s, onStart: [], onTick: [], onClicked: [], onCloned: [], onKey: new Map(), onMsg: new Map() };
+      s.scripts.forEach((sc, idx) => {
+        const ev = sc.event;
+        if (ev === "Start") m.onStart.push(idx);
+        else if (ev === "Tick") m.onTick.push(idx);
+        else if (ev === "Clicked") m.onClicked.push(idx);
+        else if (ev === "Cloned") m.onCloned.push(idx);
+        else if (ev.Key !== undefined) {
+          const k = ev.Key.toLowerCase();
+          if (!m.onKey.has(k)) m.onKey.set(k, []);
+          m.onKey.get(k).push(idx);
+        } else if (ev.Message !== undefined) {
+          if (!m.onMsg.has(ev.Message)) m.onMsg.set(ev.Message, []);
+          m.onMsg.get(ev.Message).push(idx);
+        }
+      });
+      return m;
+    });
+
+    this.instances = [];
+    this.freeIds = [];
+    this.liveInstances = 0;
+    this.entities = [];
+    this.threads = [];
+    this.time = 0;
+    this.dt = 1 / 60;
+    this.frames = 0;
+    this.rng = 0x12345678;
+
+    this.width = 960;
+    this.height = 540;
+    this.background = [24, 26, 33];
+    this.camera = [0, 0];
+    this.input = { keysDown: new Set(), mouseX: 0, mouseY: 0, mouseDown: false };
+    this.novel = { dialog: null, dialogDone: false, choices: null, choiceResult: -1, portraits: [] };
+    this.saves = new Map();
+    this.pendingBroadcasts = [];
+    this.killCurrent = false;
+    this.stopAll = false;
+
+    this.start();
+  }
+
+  nextRand() {
+    let x = this.rng | 0;
+    x ^= x << 13; x ^= x >>> 17; x ^= x << 5;
+    this.rng = x || 1;
+    return ((x >>> 0) / 4294967296);
+  }
+
+  allocInstance(spriteIdx, vars, isClone, parentId) {
+    this.liveInstances++;
+    const inst = { sprite: spriteIdx, vars, isClone };
+    let id;
+    if (this.freeIds.length) {
+      id = this.freeIds.pop();
+      this.instances[id] = inst;
+    } else {
+      id = this.instances.length;
+      this.instances.push(inst);
+    }
+    const parentEnt = parentId !== null && parentId !== undefined ? this.entities[parentId] : null;
+    this.entities[id] = parentEnt ? { ...parentEnt, color: [...parentEnt.color] } : {
+      sprite: spriteIdx, x: 0, y: 0, angle: 0, vx: 0, vy: 0, w: 40, h: 40,
+      color: [...PALETTE[spriteIdx % PALETTE.length]], alpha: 1, shape: "rect",
+      text: null, layer: 0, visible: true
+    };
+    return id;
+  }
+
+  newThread(inst, sprite, script) {
+    const chunk = this.sprites[sprite].scripts[script].chunk;
+    return {
+      inst, sprite, script,
+      frames: [{ chunk, pc: 0, base: 0 }],
+      stack: new Array(chunk.nLocals).fill(null),
+      wakeAt: 0, done: false
+    };
+  }
+
+  start() {
+    for (let s = 0; s < this.sprites.length; s++) {
+      const vars = this.sprites[s].vars.map(v => deepCopy(v.init));
+      this.allocInstance(s, vars, false, null);
+    }
+    for (let id = 0; id < this.instances.length; id++) {
+      const inst = this.instances[id];
+      for (const sc of this.sprites[inst.sprite].onStart) {
+        this.threads.push(this.newThread(id, inst.sprite, sc));
+      }
+    }
+  }
+
+  spawnOrRestart(inst, sprite, script) {
+    const fresh = this.newThread(inst, sprite, script);
+    const idx = this.threads.findIndex(t => !t.done && t.inst === inst && t.sprite === sprite && t.script === script);
+    if (idx >= 0) this.threads[idx] = fresh; else this.threads.push(fresh);
+  }
+
+  broadcast(msg) {
+    for (let id = 0; id < this.instances.length; id++) {
+      const inst = this.instances[id];
+      if (!inst) continue;
+      const list = this.sprites[inst.sprite].onMsg.get(msg);
+      if (list) for (const sc of list) this.spawnOrRestart(id, inst.sprite, sc);
+    }
+  }
+
+  keyDown(key) {
+    key = key.toLowerCase();
+    if (this.input.keysDown.has(key)) return;
+    this.input.keysDown.add(key);
+    if ((key === "space" || key === "enter") && this.advanceDialog()) return;
+    if (this.novel.choices && /^[1-9]$/.test(key)) {
+      if (this.pickChoice(Number(key) - 1)) return;
+    }
+    for (let id = 0; id < this.instances.length; id++) {
+      const inst = this.instances[id];
+      if (!inst) continue;
+      const list = this.sprites[inst.sprite].onKey.get(key);
+      if (list) for (const sc of list) this.spawnOrRestart(id, inst.sprite, sc);
+    }
+  }
+
+  keyUp(key) {
+    this.input.keysDown.delete(key.toLowerCase());
+  }
+
+  advanceDialog() {
+    if (this.novel.dialog) {
+      this.novel.dialog = null;
+      this.novel.dialogDone = true;
+      return true;
+    }
+    return false;
+  }
+
+  pickChoice(idx) {
+    if (this.novel.choices && idx >= 0 && idx < this.novel.choices.length) {
+      this.novel.choices = null;
+      this.novel.choiceResult = idx;
+      return true;
+    }
+    return false;
+  }
+
+  click(wx, wy) {
+    this.input.mouseX = wx; this.input.mouseY = wy; this.input.mouseDown = true;
+    if (this.novel.choices) {
+      const [cx, cy] = this.camera;
+      for (let i = 0; i < this.novel.choices.length; i++) {
+        const by = cy + 60 - i * 54;
+        if (Math.abs(wx - cx) <= 230 && Math.abs(wy - by) <= 22) {
+          this.pickChoice(i);
+          return;
+        }
+      }
+      return;
+    }
+    if (this.advanceDialog()) return;
+    const ordered = this.drawOrder();
+    for (let i = ordered.length - 1; i >= 0; i--) {
+      const [id, e] = ordered[i];
+      if (Math.abs(wx - e.x) <= e.w * 0.5 && Math.abs(wy - e.y) <= e.h * 0.5) {
+        for (const sc of this.sprites[e.sprite].onClicked) this.spawnOrRestart(id, e.sprite, sc);
+        return;
+      }
+    }
+  }
+
+  drawOrder() {
+    const out = [];
+    for (let i = 0; i < this.entities.length; i++) {
+      const e = this.entities[i];
+      if (e && e.visible) out.push([i, e]);
+    }
+    out.sort((a, b) => a[1].layer - b[1].layer);
+    return out;
+  }
+
+  frame(dt) {
+    this.dt = dt;
+    this.time += dt;
+    this.frames++;
+
+    while (this.pendingBroadcasts.length) this.broadcast(this.pendingBroadcasts.shift());
+
+    // Start `when tick` scripts if not currently running
+    if (this.sprites.some(s => s.onTick.length > 0)) {
+      const running = new Set();
+      for (const t of this.threads) if (!t.done) running.add(`${t.inst}:${t.script}`);
+      for (let id = 0; id < this.instances.length; id++) {
+        const inst = this.instances[id];
+        if (!inst) continue;
+        for (const sc of this.sprites[inst.sprite].onTick) {
+          if (!running.has(`${id}:${sc}`)) this.threads.push(this.newThread(id, inst.sprite, sc));
+        }
+      }
+    }
+
+    for (let i = 0; i < this.threads.length; i++) {
+      const t = this.threads[i];
+      if (t.done || t.wakeAt > this.time + 1e-9) continue;
+      this.runThread(t);
+      if (this.killCurrent) { t.done = true; this.killCurrent = false; }
+      if (this.stopAll) { this.stopAll = false; this.threads = []; return; }
+    }
+    this.threads = this.threads.filter(t => !t.done);
+
+    for (const e of this.entities) {
+      if (!e) continue;
+      e.x += e.vx * dt;
+      e.y += e.vy * dt;
+    }
+  }
+
+  runThread(t) {
+    let backEdges = 0;
+    const LOOP_BUDGET = 120000;
+    while (t.frames.length > 0) {
+      const frame = t.frames[t.frames.length - 1];
+      const { chunk, base } = frame;
+      const code = chunk.code;
+      const stack = t.stack;
+      let pc = frame.pc;
+
+      let switchFrame = false;
+      while (true) {
+        const op = code[pc++];
+        const k = op[0];
+        if (k === "Const") stack.push(chunk.consts[op[1]]);
+        else if (k === "Nil") stack.push(null);
+        else if (k === "True") stack.push(true);
+        else if (k === "False") stack.push(false);
+        else if (k === "LoadLocal") stack.push(stack[base + op[1]]);
+        else if (k === "StoreLocal") stack[base + op[1]] = stack.pop();
+        else if (k === "LoadVar") {
+          const inst = this.instances[t.inst];
+          stack.push(inst ? inst.vars[op[1]] : null);
+        } else if (k === "StoreVar") {
+          const v = stack.pop();
+          const inst = this.instances[t.inst];
+          if (inst) inst.vars[op[1]] = v;
+        } else if (k === "LoadGlobal") stack.push(this.globals[op[1]]);
+        else if (k === "StoreGlobal") this.globals[op[1]] = stack.pop();
+        else if (k === "Add") {
+          const b = stack.pop(), a = stack.pop();
+          if (typeof a === "number" && typeof b === "number") stack.push(a + b);
+          else if (typeof a === "string" || typeof b === "string") stack.push(toStr(a) + toStr(b));
+          else stack.push(toNum(a) + toNum(b));
+        } else if (k === "Sub") { const b = stack.pop(); stack.push(toNum(stack.pop()) - toNum(b)); }
+        else if (k === "Mul") { const b = stack.pop(); stack.push(toNum(stack.pop()) * toNum(b)); }
+        else if (k === "Div") { const b = stack.pop(); stack.push(toNum(stack.pop()) / toNum(b)); }
+        else if (k === "Mod") { const b = toNum(stack.pop()), a = toNum(stack.pop()); stack.push(a - b * Math.floor(a / b)); }
+        else if (k === "Neg") stack.push(-toNum(stack.pop()));
+        else if (k === "Not") stack.push(!isTruthy(stack.pop()));
+        else if (k === "Eq") { const b = stack.pop(); stack.push(looseEq(stack.pop(), b)); }
+        else if (k === "Ne") { const b = stack.pop(); stack.push(!looseEq(stack.pop(), b)); }
+        else if (k === "Lt") { const b = stack.pop(); stack.push(looseCmp(stack.pop(), b) < 0); }
+        else if (k === "Le") { const b = stack.pop(); stack.push(looseCmp(stack.pop(), b) <= 0); }
+        else if (k === "Gt") { const b = stack.pop(); stack.push(looseCmp(stack.pop(), b) > 0); }
+        else if (k === "Ge") { const b = stack.pop(); stack.push(looseCmp(stack.pop(), b) >= 0); }
+        else if (k === "MakeList") {
+          const n = op[1];
+          stack.push(stack.splice(stack.length - n, n));
+        } else if (k === "Jump") pc = op[1];
+        else if (k === "JumpIfFalse") { if (!isTruthy(stack.pop())) pc = op[1]; }
+        else if (k === "JumpIfTrue") { if (isTruthy(stack.pop())) pc = op[1]; }
+        else if (k === "AndJump") { if (!isTruthy(stack[stack.length - 1])) pc = op[1]; else stack.pop(); }
+        else if (k === "OrJump") { if (isTruthy(stack[stack.length - 1])) pc = op[1]; else stack.pop(); }
+        else if (k === "Loop") {
+          pc = op[1];
+          if (++backEdges >= LOOP_BUDGET) { frame.pc = pc; t.wakeAt = this.time; return; }
+        } else if (k === "RepeatNext") {
+          const idx = base + op[1];
+          const c = toNum(stack[idx]);
+          if (c < 0.5) pc = op[2]; else stack[idx] = c - 1;
+        } else if (k === "Pop") stack.pop();
+        else if (k === "Yield") { frame.pc = pc; t.wakeAt = this.time; return; }
+        else if (k === "Wait") {
+          const secs = Math.max(0, toNum(stack.pop()));
+          frame.pc = pc; t.wakeAt = this.time + secs; return;
+        } else if (k === "Broadcast") {
+          this.broadcast(toStr(stack.pop()));
+        } else if (k === "CallProc") {
+          frame.pc = pc;
+          if (t.frames.length >= 256) {
+            this.onLog(`[warning] 遞迴過深，已中止腳本`);
+            t.done = true; return;
+          }
+          const callee = this.sprites[t.sprite].procs[op[1]];
+          const newBase = stack.length - op[2];
+          for (let j = op[2]; j < callee.nLocals; j++) stack.push(null);
+          t.frames.push({ chunk: callee, pc: 0, base: newBase });
+          switchFrame = true; break;
+        } else if (k === "Return") {
+          const v = stack.pop();
+          const f = t.frames.pop();
+          if (t.frames.length === 0) { t.done = true; return; }
+          stack.length = f.base;
+          stack.push(v);
+          switchFrame = true; break;
+        } else if (k === "Stop") { t.done = true; return; }
+        else if (k === "CallBuiltin") {
+          const args = stack.splice(stack.length - op[2], op[2]);
+          const res = this.callBuiltin(op[1], t.inst, args);
+          stack.push(res);
+          if (this.killCurrent || this.stopAll) { frame.pc = pc; return; }
+        } else if (k === "CallHost") {
+          const args = stack.splice(stack.length - op[2], op[2]);
+          stack.push(this.callHost(op[1], t.inst, args));
+        }
+      }
+      if (!switchFrame) break;
+    }
+    t.done = true;
+  }
+
+  callBuiltin(name, me, a) {
+    const DEG = Math.PI / 180;
+    const n = (i) => toNum(a[i]);
+    switch (name) {
+      case "abs": return Math.abs(n(0));
+      case "sqrt": return Math.sqrt(n(0));
+      case "sin": return roundTrig(Math.sin(n(0) * DEG));
+      case "cos": return roundTrig(Math.cos(n(0) * DEG));
+      case "tan": return roundTrig(Math.tan(n(0) * DEG));
+      case "atan2": return Math.atan2(n(0), n(1)) / DEG;
+      case "floor": return Math.floor(n(0));
+      case "ceil": return Math.ceil(n(0));
+      case "round": return Math.round(n(0));
+      case "min": return Math.min(n(0), n(1));
+      case "max": return Math.max(n(0), n(1));
+      case "pow": return Math.pow(n(0), n(1));
+      case "clamp": return Math.min(n(2), Math.max(n(1), n(0)));
+      case "random": {
+        const lo = Math.min(n(0), n(1)), hi = Math.max(n(0), n(1)), r = this.nextRand();
+        return Number.isInteger(lo) && Number.isInteger(hi)
+          ? Math.min(hi, lo + Math.floor(r * (hi - lo + 1)))
+          : lo + r * (hi - lo);
+      }
+      case "time": return this.time;
+      case "dt": return this.dt;
+      case "str": return toStr(a[0]);
+      case "num": return n(0);
+      case "len": return Array.isArray(a[0]) ? a[0].length : [...toStr(a[0])].length;
+      case "get": {
+        const i = Math.floor(n(1));
+        if (Array.isArray(a[0])) return i >= 0 && i < a[0].length ? a[0][i] : null;
+        const ch = [...toStr(a[0])];
+        return i >= 0 && i < ch.length ? ch[i] : "";
+      }
+      case "put": if (Array.isArray(a[0])) { const i = Math.floor(n(1)); if (i >= 0 && i < a[0].length) a[0][i] = a[2]; } return null;
+      case "push": if (Array.isArray(a[0])) a[0].push(a[1]); return null;
+      case "pop": return Array.isArray(a[0]) ? (a[0].pop() ?? null) : null;
+      case "insert": if (Array.isArray(a[0])) a[0].splice(Math.max(0, Math.min(a[0].length, Math.floor(n(1)))), 0, a[2]); return null;
+      case "remove": if (Array.isArray(a[0])) { const i = Math.floor(n(1)); return i >= 0 && i < a[0].length ? a[0].splice(i, 1)[0] : null; } return null;
+      case "contains": return Array.isArray(a[0]) ? a[0].some(v => looseEq(v, a[1])) : toStr(a[0]).toLowerCase().includes(toStr(a[1]).toLowerCase());
+      case "index_of": return Array.isArray(a[0]) ? a[0].findIndex(v => looseEq(v, a[1])) : -1;
+      case "join": return Array.isArray(a[0]) ? a[0].map(toStr).join(toStr(a[1])) : toStr(a[0]) + toStr(a[1]);
+      case "substr": return [...toStr(a[0])].slice(Math.max(0, Math.floor(n(1))), Math.max(0, Math.floor(n(1))) + Math.max(0, Math.floor(n(2)))).join("");
+      case "split": { const sep = toStr(a[1]); return sep === "" ? [...toStr(a[0])] : toStr(a[0]).split(sep); }
+      case "copy": return Array.isArray(a[0]) ? [...a[0]] : a[0];
+      case "clone": {
+        if (this.liveInstances >= 4000) return -1;
+        const src = this.instances[me];
+        if (!src) return null;
+        const id = this.allocInstance(src.sprite, src.vars.map(deepCopy), true, me);
+        for (const sc of this.sprites[src.sprite].onCloned) this.threads.push(this.newThread(id, src.sprite, sc));
+        return id;
+      }
+      case "delete_clone": {
+        const inst = this.instances[me];
+        if (inst && inst.isClone) {
+          this.instances[me] = null;
+          this.entities[me] = null;
+          this.freeIds.push(me);
+          this.liveInstances--;
+          for (const th of this.threads) if (th.inst === me) th.done = true;
+          this.killCurrent = true;
+        }
+        return null;
+      }
+      case "my_id": return me;
+      case "is_clone": return Boolean(this.instances[me]?.isClone);
+      case "stop_all": this.stopAll = true; return null;
+      default: return null;
+    }
+  }
+
+  callHost(name, me, a) {
+    const n = (i) => toNum(a[i]);
+    const clamp255 = (v) => Math.max(0, Math.min(255, Math.round(toNum(v))));
+    const e = this.entities[me];
+    const [cx, cy] = this.camera;
+    const L = cx - this.width / 2, R = cx + this.width / 2, B = cy - this.height / 2, T = cy + this.height / 2;
+
+    switch (name) {
+      case "key_down": return this.input.keysDown.has(toStr(a[0]).toLowerCase());
+      case "mouse_x": return this.input.mouseX;
+      case "mouse_y": return this.input.mouseY;
+      case "mouse_down": return this.input.mouseDown;
+      case "screen_width": return this.width;
+      case "screen_height": return this.height;
+      case "set_background": this.background = [clamp255(a[0]), clamp255(a[1]), clamp255(a[2])]; return null;
+      case "camera_goto": this.camera = [n(0), n(1)]; return null;
+      case "camera_follow": if (e) this.camera = [e.x, e.y]; return null;
+      case "say": {
+        const speaker = toStr(a[0]), text = toStr(a[1]);
+        this.novel.dialog = { speaker, text };
+        this.novel.dialogDone = false;
+        this.onLog(speaker ? `${speaker}: ${text}` : text);
+        return null;
+      }
+      case "dialog_done": return this.novel.dialogDone;
+      case "choice": {
+        const items = Array.isArray(a[0]) ? a[0].map(toStr) : [toStr(a[0])];
+        this.novel.choices = items;
+        this.novel.choiceResult = -1;
+        this.onLog(`[選項] ${items.join(" | ")}`);
+        return null;
+      }
+      case "choice_result": return this.novel.choiceResult;
+      case "show_portrait": {
+        const img = toStr(a[0]), pos = toStr(a[1]);
+        this.novel.portraits = this.novel.portraits.filter(p => p[0] !== img);
+        this.novel.portraits.push([img, pos]);
+        return null;
+      }
+      case "hide_portrait": this.novel.portraits = this.novel.portraits.filter(p => p[0] !== toStr(a[0])); return null;
+      case "load_scene": this.pendingBroadcasts.push(`scene:${toStr(a[0])}`); return null;
+      case "save": this.saves.set(toStr(a[0]), toStr(a[1])); return null;
+      case "load": return this.saves.get(toStr(a[0])) ?? "";
+      case "print": this.onLog(toStr(a[0])); return null;
+      case "play_sound": case "stop_sounds": return null;
+      default: break;
+    }
+    if (!e) return null;
+    switch (name) {
+      case "goto": e.x = n(0); e.y = n(1); return null;
+      case "move": e.x += n(0); e.y += n(1); return null;
+      case "forward": { const r = e.angle * Math.PI / 180; e.x += Math.cos(r) * n(0); e.y += Math.sin(r) * n(0); return null; }
+      case "set_x": e.x = n(0); return null;
+      case "set_y": e.y = n(0); return null;
+      case "x": return e.x;
+      case "y": return e.y;
+      case "turn": e.angle = ((e.angle + n(0)) % 360 + 360) % 360; return null;
+      case "set_angle": e.angle = ((n(0) % 360) + 360) % 360; return null;
+      case "angle": return e.angle;
+      case "set_velocity": e.vx = n(0); e.vy = n(1); return null;
+      case "vx": return e.vx;
+      case "vy": return e.vy;
+      case "bounce_on_edge":
+        if ((e.x - e.w / 2 <= L && e.vx < 0) || (e.x + e.w / 2 >= R && e.vx > 0)) e.vx = -e.vx;
+        if ((e.y - e.h / 2 <= B && e.vy < 0) || (e.y + e.h / 2 >= T && e.vy > 0)) e.vy = -e.vy;
+        return null;
+      case "touching_edge":
+        return e.x - e.w / 2 <= L || e.x + e.w / 2 >= R || e.y - e.h / 2 <= B || e.y + e.h / 2 >= T;
+      case "touching": {
+        const targetIdx = this.sprites.findIndex(s => s.name === toStr(a[0]));
+        if (targetIdx < 0) return false;
+        for (let i = 0; i < this.entities.length; i++) {
+          const o = this.entities[i];
+          if (!o || i === me || o.sprite !== targetIdx || !o.visible) continue;
+          if (e.shape === "circle" && o.shape === "circle") {
+            const rad = Math.min(e.w, e.h) / 2 + Math.min(o.w, o.h) / 2;
+            if ((e.x - o.x) ** 2 + (e.y - o.y) ** 2 <= rad * rad) return true;
+          } else if (Math.abs(e.x - o.x) * 2 < e.w + o.w && Math.abs(e.y - o.y) * 2 < e.h + o.h) {
+            return true;
+          }
+        }
+        return false;
+      }
+      case "distance_to": {
+        const targetIdx = this.sprites.findIndex(s => s.name === toStr(a[0]));
+        let best = Infinity;
+        for (let i = 0; i < this.entities.length; i++) {
+          const o = this.entities[i];
+          if (!o || i === me || o.sprite !== targetIdx || !o.visible) continue;
+          best = Math.min(best, Math.hypot(o.x - e.x, o.y - e.y));
+        }
+        return best;
+      }
+      case "show": e.visible = true; return null;
+      case "hide": e.visible = false; return null;
+      case "set_size": e.w = Math.max(0, n(0)); e.h = Math.max(0, n(1)); return null;
+      case "set_color": e.color = [clamp255(a[0]), clamp255(a[1]), clamp255(a[2])]; return null;
+      case "set_alpha": e.alpha = Math.max(0, Math.min(1, n(0))); return null;
+      case "set_shape": e.shape = toStr(a[0]).toLowerCase() === "circle" ? "circle" : "rect"; return null;
+      case "set_costume": return null;
+      case "set_layer": e.layer = Math.trunc(n(0)); return null;
+      case "set_text": { const s = toStr(a[0]); e.text = s ? s : null; return null; }
+      default: return null;
+    }
+  }
+}
+
+// ============================================================================
+// 4. VISUAL BLOCK EDITOR UI + CANVAS RENDERER + STUDIO CONTROLLER
+// ============================================================================
+const PALETTE_BLOCKS = [
+  { label: "移動 move(dx, dy)", cat: "motion", make: () => ({ Call: ["move", [{ Num: 10 }, { Num: 0 }]] }) },
+  { label: "瞬移 goto(x, y)", cat: "motion", make: () => ({ Call: ["goto", [{ Num: 0 }, { Num: 0 }]] }) },
+  { label: "速度 set_velocity", cat: "motion", make: () => ({ Call: ["set_velocity", [{ Num: 180 }, { Num: 180 }]] }) },
+  { label: "顏色 set_color", cat: "looks", make: () => ({ Call: ["set_color", [{ Num: 90 }, { Num: 190 }, { Num: 255 }]] }) },
+  { label: "大小 set_size", cat: "looks", make: () => ({ Call: ["set_size", [{ Num: 48 }, { Num: 48 }]] }) },
+  { label: "重複 repeat", cat: "ctrl", make: () => ({ Repeat: [{ Num: 5 }, [{ Call: ["move", [{ Num: 10 }, { Num: 0 }]] }]] }) },
+  { label: "永遠 forever", cat: "ctrl", make: () => ({ Forever: [{ Call: ["bounce_on_edge", []] }] }) },
+  { label: "如果 if", cat: "ctrl", make: () => ({ If: [{ Call: ["touching_edge", []] }, [{ Call: ["bounce_on_edge", []] }], []] }) },
+  { label: "等待 wait", cat: "ctrl", make: () => ({ Wait: { Num: 0.5 } }) },
+  { label: "對話 say", cat: "novel", make: () => ({ Call: ["say", [{ Str: "角色" }, { Str: "你好！" }]] }) },
+  { label: "等對話完 wait until", cat: "novel", make: () => ({ WaitUntil: { Call: ["dialog_done", []] } }) },
+  { label: "變數 += 1", cat: "var", make: () => ({ Change: ["score", { Num: 1 }] }) },
+  { label: "分身 clone()", cat: "ctrl", make: () => ({ Call: ["clone", []] }) },
+  { label: "印出 print()", cat: "looks", make: () => ({ Call: ["print", [{ Str: "Hello" }]] }) },
+];
+
+let state = {
+  project: null,
+  program: null,
+  runtime: null,
+  selectedSprite: 0,
+  selectedScript: 0,
+  paused: false,
+  fpsEma: 60,
+  lastFrameTime: performance.now(),
+  accum: 0,
+};
+
+const $ = (id) => document.getElementById(id);
+const canvas = $("stage");
+const ctx = canvas.getContext("2d");
+
+function logConsole(msg) {
+  const el = $("consoleLog");
+  const row = document.createElement("div");
+  row.textContent = msg;
+  el.appendChild(row);
+  while (el.children.length > 80) el.removeChild(el.firstChild);
+  el.scrollTop = el.scrollHeight;
+}
+
+function showError(msg) {
+  const b = $("errorBanner");
+  if (!msg) {
+    b.classList.add("hidden");
+    b.textContent = "";
+    $("compileBadge").textContent = "已編譯 ✓";
+    $("compileBadge").style.color = "var(--success)";
+  } else {
+    b.classList.remove("hidden");
+    b.textContent = msg;
+    $("compileBadge").textContent = "編譯錯誤";
+    $("compileBadge").style.color = "var(--error)";
+  }
+}
+
+function compileAndRun(resetLog = true) {
+  try {
+    const prog = compileProject(state.project);
+    state.program = prog;
+    showError("");
+    if (resetLog) $("consoleLog").innerHTML = "";
+    state.runtime = new ForgeRuntime(prog, logConsole);
+    state.paused = false;
+    $("btnPause").textContent = "⏸ 暫停";
+    $("statOps").textContent = String(prog.opCount);
+    $("bytecodeSummary").textContent = `${prog.opCount} ops · ${prog.sprites.length} sprites`;
+    $("bytecodeView").textContent = disasmProgram(prog);
+    $("jsonView").textContent = JSON.stringify(state.project, null, 2);
+    $("scriptEditor").value = printProject(state.project);
+    renderGlobalsBar();
+  } catch (err) {
+    showError(String(err.message || err));
+  }
+}
+
+function loadSource(src) {
+  try {
+    state.project = parseProject(src);
+    state.selectedSprite = Math.min(state.selectedSprite, Math.max(0, state.project.sprites.length - 1));
+    state.selectedScript = 0;
+    renderBlockEditor();
+    compileAndRun(true);
+  } catch (err) {
+    showError(String(err.message || err));
+  }
+}
+
+function stmtCategory(s) {
+  if (s === "Stop") return "ctrl";
+  if ("Local" in s || "Set" in s || "Change" in s) return "var";
+  if ("If" in s || "Repeat" in s || "Forever" in s || "While" in s || "Wait" in s || "WaitUntil" in s || "Broadcast" in s || "Return" in s) return "ctrl";
+  if ("Call" in s) {
+    const n = s.Call[0];
+    if (["goto","move","forward","set_x","set_y","turn","set_angle","set_velocity","bounce_on_edge","camera_goto","camera_follow"].includes(n)) return "motion";
+    if (["say","choice","show_portrait","hide_portrait","load_scene","save"].includes(n)) return "novel";
+    if (["clone","delete_clone","stop_all"].includes(n)) return "ctrl";
+    return "looks";
+  }
+  return "ctrl";
+}
+
+function makeExprPill(exprObj, onChange) {
+  const inp = document.createElement("input");
+  inp.type = "text";
+  inp.className = "bf-pill";
+  inp.value = printExpr(exprObj);
+  inp.style.width = Math.max(46, Math.min(220, inp.value.length * 8 + 16)) + "px";
+  inp.addEventListener("change", () => {
+    try {
+      const parsed = parseSingleExpr(inp.value);
+      onChange(parsed);
+      compileAndRun(false);
+    } catch (e) {
+      showError("積木輸入語法錯誤：" + e.message);
+    }
+  });
+  return inp;
+}
+
+function renderStmtList(list, container, depth = 0) {
+  if (!list.length) {
+    const empty = document.createElement("div");
+    empty.className = "text-xs text-[var(--muted-foreground)] italic py-1";
+    empty.textContent = "（空區塊）";
+    container.appendChild(empty);
+    return;
+  }
+
+  list.forEach((s, idx) => {
+    const cat = stmtCategory(s);
+    const card = document.createElement("div");
+    card.className = `bf-block bf-cat-${cat} border border-[var(--border)] px-2.5 py-1.5 space-y-1.5 text-xs`;
+
+    const row = document.createElement("div");
+    row.className = "flex flex-wrap items-center justify-between gap-1.5";
+
+    const left = document.createElement("div");
+    left.className = "flex flex-wrap items-center gap-1.5 min-w-0";
+
+    const addText = (t, bold = false) => {
+      const sp = document.createElement("span");
+      sp.className = bold ? "font-semibold" : "text-[var(--muted-foreground)]";
+      sp.textContent = t;
+      left.appendChild(sp);
+    };
+
+    if (s === "Stop") {
+      addText("停止此腳本 (stop)", true);
+    } else if ("Local" in s) {
+      addText("區域變數", true);
+      addText(s.Local[0]);
+      addText("=");
+      left.appendChild(makeExprPill(s.Local[1], v => s.Local[1] = v));
+    } else if ("Set" in s) {
+      addText("設定", true);
+      addText(s.Set[0]);
+      addText("=");
+      left.appendChild(makeExprPill(s.Set[1], v => s.Set[1] = v));
+    } else if ("Change" in s) {
+      addText("增減", true);
+      addText(s.Change[0]);
+      addText("+=");
+      left.appendChild(makeExprPill(s.Change[1], v => s.Change[1] = v));
+    } else if ("Wait" in s) {
+      addText("等待", true);
+      left.appendChild(makeExprPill(s.Wait, v => s.Wait = v));
+      addText("秒");
+    } else if ("WaitUntil" in s) {
+      addText("等待直到", true);
+      left.appendChild(makeExprPill(s.WaitUntil, v => s.WaitUntil = v));
+    } else if ("Broadcast" in s) {
+      addText("廣播", true);
+      left.appendChild(makeExprPill(s.Broadcast, v => s.Broadcast = v));
+    } else if ("Return" in s) {
+      addText("返回 (return)", true);
+      if (s.Return !== null) left.appendChild(makeExprPill(s.Return, v => s.Return = v));
+    } else if ("Call" in s) {
+      addText(s.Call[0], true);
+      s.Call[1].forEach((arg, ai) => {
+        if (ai > 0) addText(",");
+        left.appendChild(makeExprPill(arg, v => s.Call[1][ai] = v));
+      });
+    } else if ("Repeat" in s) {
+      addText("重複", true);
+      left.appendChild(makeExprPill(s.Repeat[0], v => s.Repeat[0] = v));
+      addText("次");
+    } else if ("Forever" in s) {
+      addText("重複無限次 (forever)", true);
+    } else if ("While" in s) {
+      addText("當條件成立 (while)", true);
+      left.appendChild(makeExprPill(s.While[0], v => s.While[0] = v));
+    } else if ("If" in s) {
+      addText("如果 (if)", true);
+      left.appendChild(makeExprPill(s.If[0], v => s.If[0] = v));
+    }
+
+    const actions = document.createElement("div");
+    actions.className = "flex items-center gap-1 shrink-0";
+    const mkBtn = (txt, title, fn) => {
+      const b = document.createElement("button");
+      b.textContent = txt;
+      b.title = title;
+      b.className = "px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer";
+      b.onclick = (ev) => { ev.stopPropagation(); fn(); renderBlockEditor(); compileAndRun(false); };
+      return b;
+    };
+    if (idx > 0) actions.appendChild(mkBtn("↑", "上移", () => { [list[idx - 1], list[idx]] = [list[idx], list[idx - 1]]; }));
+    if (idx < list.length - 1) actions.appendChild(mkBtn("↓", "下移", () => { [list[idx], list[idx + 1]] = [list[idx + 1], list[idx]]; }));
+    actions.appendChild(mkBtn("×", "刪除積木", () => { list.splice(idx, 1); }));
+
+    row.appendChild(left);
+    row.appendChild(actions);
+    card.appendChild(row);
+
+    // Nested C-block bodies
+    if (typeof s === "object" && "Repeat" in s) {
+      const bodyEl = document.createElement("div");
+      bodyEl.className = "bf-c-body space-y-1.5 pt-1";
+      renderStmtList(s.Repeat[1], bodyEl, depth + 1);
+      card.appendChild(bodyEl);
+    } else if (typeof s === "object" && "Forever" in s) {
+      const bodyEl = document.createElement("div");
+      bodyEl.className = "bf-c-body space-y-1.5 pt-1";
+      renderStmtList(s.Forever, bodyEl, depth + 1);
+      card.appendChild(bodyEl);
+    } else if (typeof s === "object" && "While" in s) {
+      const bodyEl = document.createElement("div");
+      bodyEl.className = "bf-c-body space-y-1.5 pt-1";
+      renderStmtList(s.While[1], bodyEl, depth + 1);
+      card.appendChild(bodyEl);
+    } else if (typeof s === "object" && "If" in s) {
+      const bodyEl = document.createElement("div");
+      bodyEl.className = "bf-c-body space-y-1.5 pt-1";
+      renderStmtList(s.If[1], bodyEl, depth + 1);
+      card.appendChild(bodyEl);
+      if (s.If[2].length > 0) {
+        const elseLbl = document.createElement("div");
+        elseLbl.className = "font-semibold pt-1";
+        elseLbl.textContent = "否則 (else)";
+        card.appendChild(elseLbl);
+        const elseEl = document.createElement("div");
+        elseEl.className = "bf-c-body space-y-1.5 pt-1";
+        renderStmtList(s.If[2], elseEl, depth + 1);
+        card.appendChild(elseEl);
+      }
+    }
+
+    container.appendChild(card);
+  });
+}
+
+function renderBlockEditor() {
+  const proj = state.project;
+  if (!proj) return;
+
+  // Sprite tabs
+  const stEl = $("spriteTabs");
+  stEl.innerHTML = "";
+  proj.sprites.forEach((sp, idx) => {
+    const b = document.createElement("button");
+    const active = idx === state.selectedSprite;
+    b.className = "px-2.5 py-1 rounded-md border text-xs font-medium cursor-pointer " +
+      (active ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]"
+              : "bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--sidebar)]");
+    b.textContent = sp.name;
+    b.onclick = () => { state.selectedSprite = idx; state.selectedScript = 0; renderBlockEditor(); };
+    stEl.appendChild(b);
+  });
+
+  const sp = proj.sprites[state.selectedSprite];
+  if (!sp) return;
+  if (state.selectedScript >= sp.scripts.length) state.selectedScript = Math.max(0, sp.scripts.length - 1);
+
+  $("targetScriptLabel").textContent = sp.scripts[state.selectedScript]
+    ? `${sp.name} / when ${printEvent(sp.scripts[state.selectedScript].event)}`
+    : `${sp.name} (無腳本)`;
+
+  // Palette
+  const palEl = $("blockPalette");
+  palEl.innerHTML = "";
+  for (const item of PALETTE_BLOCKS) {
+    const b = document.createElement("button");
+    b.className = `bf-block bf-cat-${item.cat} border border-[var(--border)] px-2 py-1 text-xs font-medium cursor-pointer`;
+    b.textContent = "+ " + item.label;
+    b.onclick = () => {
+      if (!sp.scripts.length) sp.scripts.push({ event: "Start", body: [] });
+      sp.scripts[state.selectedScript].body.push(item.make());
+      renderBlockEditor();
+      compileAndRun(false);
+    };
+    palEl.appendChild(b);
+  }
+
+  // Vars section
+  const vsEl = $("varsSection");
+  vsEl.innerHTML = "";
+  if (proj.globals.length || sp.vars.length) {
+    const wrap = document.createElement("div");
+    wrap.className = "flex flex-wrap gap-1.5 text-xs";
+    for (const g of proj.globals) {
+      const chip = document.createElement("span");
+      chip.className = "bf-block bf-cat-var border border-[var(--border)] px-2 py-1 flex items-center gap-1";
+      chip.innerHTML = `<span class="font-semibold">global ${g.name}</span> =`;
+      chip.appendChild(makeExprPill(g.init, v => g.init = v));
+      wrap.appendChild(chip);
+    }
+    for (const v of sp.vars) {
+      const chip = document.createElement("span");
+      chip.className = "bf-block bf-cat-var border border-[var(--border)] px-2 py-1 flex items-center gap-1";
+      chip.innerHTML = `<span class="font-semibold">var ${v.name}</span> =`;
+      chip.appendChild(makeExprPill(v.init, nv => v.init = nv));
+      wrap.appendChild(chip);
+    }
+    vsEl.appendChild(wrap);
+  }
+
+  // Scripts
+  const canvasEl = $("blocksCanvas");
+  canvasEl.innerHTML = "";
+  sp.scripts.forEach((sc, si) => {
+    const isSel = si === state.selectedScript;
+    const box = document.createElement("div");
+    box.className = "rounded-lg border p-2.5 space-y-2 " +
+      (isSel ? "border-[var(--primary)] bg-[var(--content)]" : "border-[var(--border)] bg-[var(--background)]");
+    box.onclick = () => {
+      if (state.selectedScript !== si) { state.selectedScript = si; renderBlockEditor(); }
+    };
+
+    const hat = document.createElement("div");
+    hat.className = "bf-block bf-cat-event border border-[var(--border)] px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs";
+    hat.innerHTML = `<span class="font-semibold">⚡ 當 ${printEvent(sc.event)} (when ${printEvent(sc.event)})</span>` +
+      `<span class="text-[var(--muted-foreground)]">${isSel ? "● 目標腳本" : "點擊選取"}</span>`;
+    box.appendChild(hat);
+
+    const bodyEl = document.createElement("div");
+    bodyEl.className = "space-y-1.5 pl-2";
+    renderStmtList(sc.body, bodyEl, 0);
+    box.appendChild(bodyEl);
+    canvasEl.appendChild(box);
+  });
+}
+
+function renderGlobalsBar() {
+  const bar = $("globalsBar");
+  const rt = state.runtime;
+  if (!rt) return;
+  bar.innerHTML = "";
+  rt.globalNames.forEach((name, i) => {
+    const tag = document.createElement("span");
+    tag.className = "px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)]";
+    tag.innerHTML = `${name}=<strong class="text-[var(--foreground)]">${toStr(rt.globals[i])}</strong>`;
+    bar.appendChild(tag);
+  });
+}
+
+// ============================================================================
+// 5. CANVAS RENDERER (Entities + Visual Novel UI + Live Theme Sync)
+// ============================================================================
+function drawStage() {
+  const rt = state.runtime;
+  if (!rt) return;
+
+  const [bgR, bgG, bgB] = rt.background;
+  ctx.fillStyle = `rgb(${bgR},${bgG},${bgB})`;
+  ctx.fillRect(0, 0, 960, 540);
+
+  const [cx, cy] = rt.camera;
+  const toScreenX = (wx) => (wx - cx) + 480;
+  const toScreenY = (wy) => 270 - (wy - cy);
+
+  // 1. Entities sorted back-to-front
+  for (const [, e] of rt.drawOrder()) {
+    const sx = toScreenX(e.x);
+    const sy = toScreenY(e.y);
+    ctx.save();
+    ctx.translate(sx, sy);
+    if (e.angle !== 0) ctx.rotate(-e.angle * Math.PI / 180);
+    ctx.globalAlpha = e.alpha;
+    ctx.fillStyle = `rgb(${e.color[0]},${e.color[1]},${e.color[2]})`;
+    if (e.shape === "circle") {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, e.w / 2, e.h / 2, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.roundRect(-e.w / 2, -e.h / 2, e.w, e.h, Math.min(4, e.h * 0.25));
+      ctx.fill();
+    }
+    ctx.restore();
+
+    if (e.text) {
+      ctx.save();
+      ctx.font = "600 16px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(245,247,252,0.95)";
+      ctx.fillText(e.text, sx, sy - e.h / 2 - 10);
+      ctx.restore();
+    }
+  }
+
+  // 2. Visual Novel Portraits
+  for (const [name, pos] of rt.novel.portraits) {
+    const px = pos === "left" ? 240 : pos === "right" ? 720 : 480;
+    const py = 235;
+    ctx.save();
+    ctx.fillStyle = "rgba(52, 68, 108, 0.92)";
+    ctx.strokeStyle = "rgba(180, 200, 245, 0.55)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(px - 88, py - 128, 176, 256, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    // Stylized character silhouette inside portrait card
+    ctx.fillStyle = "rgba(220, 232, 255, 0.22)";
+    ctx.beginPath(); ctx.arc(px, py - 38, 36, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(px, py + 58, 56, 54, 0, Math.PI, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = "#f4f7ff";
+    ctx.font = "600 17px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(name, px, py + 104);
+    ctx.restore();
+  }
+
+  // 3. Visual Novel Dialogue Box
+  if (rt.novel.dialog) {
+    const d = rt.novel.dialog;
+    ctx.save();
+    ctx.fillStyle = "rgba(14, 17, 26, 0.92)";
+    ctx.strokeStyle = "rgba(140, 165, 220, 0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(36, 378, 888, 134, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    if (d.speaker) {
+      ctx.fillStyle = "#60a5fa";
+      ctx.font = "700 18px system-ui, -apple-system, sans-serif";
+      ctx.fillText(d.speaker, 62, 412);
+    }
+    ctx.fillStyle = "#f1f5f9";
+    ctx.font = "500 19px system-ui, -apple-system, sans-serif";
+    wrapCanvasText(ctx, d.text, 62, d.speaker ? 444 : 422, 836, 28);
+
+    ctx.fillStyle = "rgba(180, 195, 220, 0.75)";
+    ctx.font = "500 13px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "right";
+    ctx.fillText("點擊舞台或按 Space 繼續 ▸", 904, 496);
+    ctx.restore();
+  }
+
+  // 4. Visual Novel Choices
+  if (rt.novel.choices) {
+    rt.novel.choices.forEach((label, idx) => {
+      const sy = 210 + idx * 54;
+      ctx.save();
+      ctx.fillStyle = "rgba(30, 48, 82, 0.95)";
+      ctx.strokeStyle = "rgba(130, 180, 255, 0.65)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(250, sy - 22, 460, 44, 10);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "600 17px system-ui, -apple-system, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`${idx + 1}.  ${label}`, 272, sy + 6);
+      ctx.restore();
+    });
+  }
+}
+
+function wrapCanvasText(ctx, text, x, y, maxW, lineH) {
+  let line = "";
+  for (const ch of text) {
+    const test = line + ch;
+    if (ctx.measureText(test).width > maxW && line) {
+      ctx.fillText(line, x, y);
+      line = ch;
+      y += lineH;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, x, y);
+}
+
+// ============================================================================
+// 6. MAIN LOOP & EVENTS
+// ============================================================================
+function tickLoop(now) {
+  const dt = Math.min(0.1, (now - state.lastFrameTime) / 1000);
+  state.lastFrameTime = now;
+  if (dt > 0) state.fpsEma = state.fpsEma * 0.9 + (1 / dt) * 0.1;
+
+  if (state.runtime && !state.paused) {
+    const STEP = 1 / 60;
+    state.accum += dt;
+    while (state.accum >= STEP) {
+      state.runtime.frame(STEP);
+      state.accum -= STEP;
+    }
+    drawStage();
+    if (state.runtime.frames % 6 === 0) {
+      $("statFps").textContent = String(Math.round(state.fpsEma));
+      $("statInst").textContent = String(state.runtime.liveInstances);
+      $("statThr").textContent = String(state.runtime.threads.length);
+      renderGlobalsBar();
+    }
+  }
+  requestAnimationFrame(tickLoop);
+}
+
+// Tabs switching
+document.querySelectorAll(".tab-btn").forEach(btn => {
+  btn.onclick = () => {
+    const target = btn.dataset.tab;
+    document.querySelectorAll(".tab-btn").forEach(b => b.dataset.active = String(b === btn));
+    ["blocks","script","bytecode","json"].forEach(t => {
+      $(`pane-${t}`).classList.toggle("hidden", t !== target);
+    });
+  };
+});
+
+$("exampleSelect").onchange = (e) => loadSource(EXAMPLES[e.target.value]);
+$("btnRun").onclick = () => {
+  if (!$("pane-script").classList.contains("hidden")) loadSource($("scriptEditor").value);
+  else compileAndRun(true);
+  canvas.focus();
+};
+$("btnSyncFromText").onclick = () => loadSource($("scriptEditor").value);
+$("btnPause").onclick = () => {
+  state.paused = !state.paused;
+  $("btnPause").textContent = state.paused ? "▶ 繼續" : "⏸ 暫停";
+};
+$("btnClearLog").onclick = () => { $("consoleLog").innerHTML = ""; };
+$("btnAddSprite").onclick = () => {
+  const n = state.project.sprites.length + 1;
+  state.project.sprites.push({
+    name: `Sprite${n}`,
+    vars: [],
+    procs: [],
+    scripts: [{ event: "Start", body: [{ Call: ["goto", [{ Num: 0 }, { Num: 0 }]] }] }]
+  });
+  state.selectedSprite = state.project.sprites.length - 1;
+  state.selectedScript = 0;
+  renderBlockEditor();
+  compileAndRun(false);
+};
+
+function downloadText(filename, content) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+$("btnExportBf").onclick = () => downloadText("project.bf", printProject(state.project));
+$("btnExportJson").onclick = () => downloadText("project.bfproj", JSON.stringify(state.project, null, 2));
+$("btnCopyJson").onclick = () => {
+  navigator.clipboard?.writeText(JSON.stringify(state.project, null, 2));
+  $("btnCopyJson").textContent = "已複製 ✓";
+  setTimeout(() => { $("btnCopyJson").textContent = "複製 JSON"; }, 1200);
+};
+
+// Keyboard & Pointer Input on Stage
+function mapKey(code) {
+  if (code === "ArrowLeft") return "left";
+  if (code === "ArrowRight") return "right";
+  if (code === "ArrowUp") return "up";
+  if (code === "ArrowDown") return "down";
+  if (code === "Space") return "space";
+  if (code === "Enter") return "enter";
+  if (code.startsWith("Key")) return code.slice(3).toLowerCase();
+  if (code.startsWith("Digit")) return code.slice(5);
+  return null;
+}
+
+window.addEventListener("keydown", (e) => {
+  if (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  const k = mapKey(e.code);
+  if (k && state.runtime) {
+    if (["left","right","up","down","space"].includes(k)) e.preventDefault();
+    state.runtime.keyDown(k);
+  }
+});
+window.addEventListener("keyup", (e) => {
+  const k = mapKey(e.code);
+  if (k && state.runtime) state.runtime.keyUp(k);
+});
+
+function canvasToWorld(ev) {
+  const rect = canvas.getBoundingClientRect();
+  const nx = ((ev.clientX - rect.left) / rect.width) * 2 - 1;
+  const ny = 1 - ((ev.clientY - rect.top) / rect.height) * 2;
+  const [cx, cy] = state.runtime ? state.runtime.camera : [0, 0];
+  return [cx + nx * 480, cy + ny * 270];
+}
+canvas.addEventListener("pointerdown", (e) => {
+  canvas.focus();
+  if (!state.runtime) return;
+  const [wx, wy] = canvasToWorld(e);
+  state.runtime.click(wx, wy);
+});
+canvas.addEventListener("pointermove", (e) => {
+  if (!state.runtime) return;
+  const [wx, wy] = canvasToWorld(e);
+  state.runtime.input.mouseX = wx;
+  state.runtime.input.mouseY = wy;
+});
+window.addEventListener("pointerup", () => {
+  if (state.runtime) state.runtime.input.mouseDown = false;
+});
+
+// On-screen virtual key pad
+document.querySelectorAll(".vkey-btn").forEach(btn => {
+  const k = btn.dataset.vkey;
+  const down = (ev) => { ev.preventDefault(); if (state.runtime) state.runtime.keyDown(k); };
+  const up = () => { if (state.runtime) state.runtime.keyUp(k); };
+  btn.addEventListener("pointerdown", down);
+  btn.addEventListener("pointerup", up);
+  btn.addEventListener("pointerleave", up);
+  btn.addEventListener("pointercancel", up);
+});
+
+window.addEventListener("themechange", drawStage);
+
+// Boot with Breakout
+loadSource(EXAMPLES.breakout);
+requestAnimationFrame(tickLoop);
+</script>
+</body>
+</html>
