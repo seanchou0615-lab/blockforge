@@ -10,10 +10,16 @@
     .bf-block {
       border-radius: 8px;
       border-left-width: 4px;
-      transition: transform 120ms ease, box-shadow 120ms ease;
+      transition: transform 110ms ease, box-shadow 110ms ease, border-color 110ms ease;
     }
     .bf-block:hover {
       box-shadow: 0 2px 8px color-mix(in srgb, var(--foreground) 10%, transparent);
+    }
+    .bf-block.bf-dragging { opacity: 0.45; }
+    .bf-drop-active {
+      outline: 2px solid var(--primary);
+      outline-offset: 2px;
+      border-radius: 8px;
     }
     .bf-pill {
       background: var(--background);
@@ -23,7 +29,7 @@
       padding: 2px 6px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 12px;
-      min-width: 36px;
+      min-width: 34px;
     }
     .bf-pill:focus {
       outline: 2px solid var(--primary);
@@ -31,18 +37,25 @@
     }
     .bf-c-body {
       border-left: 2px dashed var(--border);
-      margin-left: 12px;
+      margin-left: 10px;
       padding-left: 10px;
+      border-radius: 6px;
     }
-    .bf-cat-event  { border-left-color: #d97706; background: color-mix(in srgb, #d97706 11%, var(--card)); }
-    .bf-cat-ctrl   { border-left-color: #ca8a04; background: color-mix(in srgb, #ca8a04 10%, var(--card)); }
-    .bf-cat-motion { border-left-color: #2563eb; background: color-mix(in srgb, #2563eb 10%, var(--card)); }
-    .bf-cat-looks  { border-left-color: #0891b2; background: color-mix(in srgb, #0891b2 10%, var(--card)); }
-    .bf-cat-novel  { border-left-color: #059669; background: color-mix(in srgb, #059669 10%, var(--card)); }
-    .bf-cat-var    { border-left-color: #ea580c; background: color-mix(in srgb, #ea580c 10%, var(--card)); }
-    .bf-cat-fn     { border-left-color: #db2777; background: color-mix(in srgb, #db2777 10%, var(--card)); }
+    .bf-c-body[data-target="true"] {
+      border-left-color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 7%, transparent);
+    }
+    .bf-cat-event    { border-left-color: #d97706; background: color-mix(in srgb, #d97706 11%, var(--card)); }
+    .bf-cat-ctrl     { border-left-color: #ca8a04; background: color-mix(in srgb, #ca8a04 10%, var(--card)); }
+    .bf-cat-motion   { border-left-color: #2563eb; background: color-mix(in srgb, #2563eb 10%, var(--card)); }
+    .bf-cat-looks    { border-left-color: #0891b2; background: color-mix(in srgb, #0891b2 10%, var(--card)); }
+    .bf-cat-novel    { border-left-color: #059669; background: color-mix(in srgb, #059669 10%, var(--card)); }
+    .bf-cat-var      { border-left-color: #ea580c; background: color-mix(in srgb, #ea580c 10%, var(--card)); }
+    .bf-cat-audio    { border-left-color: #db2777; background: color-mix(in srgb, #db2777 10%, var(--card)); }
+    .bf-cat-reporter { border-left-color: #0d9488; background: color-mix(in srgb, #0d9488 11%, var(--card)); }
 
-    .tab-btn[data-active="true"] {
+    .tab-btn[data-active="true"],
+    .cat-btn[data-active="true"] {
       background: var(--primary);
       color: var(--primary-foreground);
       border-color: var(--primary);
@@ -64,34 +77,41 @@
   </style>
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
-  <div class="max-w-[1440px] mx-auto p-3 sm:p-4 space-y-3 min-w-0">
+  <div class="max-w-[1480px] mx-auto p-3 sm:p-4 space-y-3 min-w-0">
 
     <!-- Top Header / Toolbar -->
-    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm shrink-0">BF</div>
         <div class="min-w-0">
           <h1 class="text-sm font-semibold tracking-tight leading-tight truncate">BlockForge Studio</h1>
-          <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate">積木 ↔ 文字腳本雙模編譯器・協程虛擬機・2D / 視覺小說 / 3D 舞台</p>
+          <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate">55+ 積木 ↔ 腳本雙模編譯・協程 VM・2D / 視覺小說 / 3D 舞台</p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-1.5">
         <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
           <span>範例</span>
-          <select id="exampleSelect" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs font-medium">
+          <select id="exampleSelect" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-xs font-medium">
             <option value="breakout">2D 打磚塊 (Breakout)</option>
+            <option value="shooter">2D 太空射擊 (Space Shooter)</option>
             <option value="vn">視覺小說分支 (Visual Novel)</option>
-            <option value="cube3d">3D 互動星體立方 (3D Projection)</option>
-            <option value="stress">彈幕分身壓測 (500 Clones)</option>
+            <option value="cube3d">3D 互動星體立方 (3D)</option>
+            <option value="stress">彈幕分身壓測 (Clones)</option>
+            <option value="blank">空白專案 (從零開始)</option>
           </select>
         </label>
 
-        <button id="btnRun" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 cursor-pointer">▶ 編譯並執行</button>
+        <button id="btnRun" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 cursor-pointer">▶ 執行</button>
         <button id="btnPause" class="px-2.5 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-xs font-medium hover:opacity-90 cursor-pointer">⏸ 暫停</button>
+        <button id="btnStep" title="暫停時單幀步進除錯" class="px-2 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer">⏭ 步進</button>
+        <button id="btnUndo" title="復原 (Ctrl+Z)" class="px-2 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer disabled:opacity-40">↶</button>
+        <button id="btnRedo" title="重做 (Ctrl+Y)" class="px-2 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer disabled:opacity-40">↷</button>
         <button id="btnMute" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:bg-[var(--sidebar)] cursor-pointer">🔊 音效開</button>
-        <button id="btnExportBf" class="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:bg-[var(--sidebar)] cursor-pointer">匯出 .bf</button>
-        <button id="btnExportJson" class="hidden sm:inline-flex px-2.5 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:bg-[var(--sidebar)] cursor-pointer">匯出 .bfproj</button>
+        <button id="btnImportProj" class="hidden md:inline-flex px-2 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer">匯入</button>
+        <button id="btnExportBf" class="hidden md:inline-flex px-2 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer">.bf</button>
+        <button id="btnExportJson" class="hidden md:inline-flex px-2 py-1.5 rounded-lg bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer">.bfproj</button>
+        <input id="inputProjectFile" type="file" accept=".bf,.bfproj,.json,.txt" class="hidden" />
       </div>
     </header>
 
@@ -116,32 +136,51 @@
         </div>
 
         <!-- TAB 1: Visual Block Editor -->
-        <div id="pane-blocks" class="p-3 space-y-3">
-          <!-- Sprite Selector + Globals -->
+        <div id="pane-blocks" class="p-3 space-y-2.5">
+          <!-- Sprite Bar -->
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
             <div id="spriteTabs" class="flex flex-wrap items-center gap-1.5"></div>
-            <button id="btnAddSprite" class="px-2 py-1 rounded-md border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer">+ 新增角色</button>
-          </div>
-
-          <!-- Palette: Click to append block to selected script -->
-          <div class="bg-[var(--sidebar)] border border-[var(--border)] rounded-lg p-2 space-y-1.5">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-medium text-[var(--muted-foreground)]">積木面板（點擊加入至目前腳本）</span>
-              <span id="targetScriptLabel" class="text-xs font-mono text-[var(--foreground)]"></span>
+            <div class="flex items-center gap-1">
+              <button id="btnAddSprite" class="px-2 py-1 rounded-md border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer">+ 角色</button>
+              <button id="btnRenameSprite" title="重新命名目前角色" class="px-2 py-1 rounded-md border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer">改名</button>
+              <button id="btnDeleteSprite" title="刪除目前角色" class="px-2 py-1 rounded-md border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer">刪角色</button>
             </div>
-            <div id="blockPalette" class="flex flex-wrap gap-1.5"></div>
           </div>
 
-          <!-- Globals + Sprite Vars -->
-          <div id="varsSection" class="space-y-1.5"></div>
+          <!-- Categorized & Searchable Block Palette -->
+          <div class="bg-[var(--sidebar)] border border-[var(--border)] rounded-lg p-2.5 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div id="paletteCategories" class="flex flex-wrap items-center gap-1"></div>
+              <input id="paletteSearch" type="search" placeholder="搜尋積木（如 旋轉 / say / 碰撞）" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 text-xs w-44 sm:w-52 focus:outline-none focus:ring-1 focus:ring-[var(--primary)]" />
+            </div>
 
-          <!-- Scripts Block Canvas -->
-          <div id="blocksCanvas" class="space-y-3 max-h-[520px] overflow-y-auto pr-1"></div>
+            <div id="blockPalette" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto pr-0.5"></div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border)] text-xs text-[var(--muted-foreground)]">
+              <span>可<strong>點擊或拖拉</strong>積木至下方區塊；點擊任一 <code class="font-mono">if / forever / repeat</code> 內部可指定插入目標</span>
+              <span id="targetContainerLabel" class="font-mono text-[var(--foreground)]"></span>
+            </div>
+          </div>
+
+          <!-- Globals + Sprite Vars + Quick Creators -->
+          <div class="space-y-1.5">
+            <div class="flex flex-wrap items-center justify-between gap-1.5 text-xs">
+              <span class="font-medium text-[var(--muted-foreground)]">變數與自訂函式</span>
+              <div class="flex flex-wrap gap-1">
+                <button id="btnAddGlobal" class="px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--sidebar)] cursor-pointer">+ 全域變數</button>
+                <button id="btnAddSpriteVar" class="px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--sidebar)] cursor-pointer">+ 角色變數</button>
+                <button id="btnAddProc" class="px-2 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--sidebar)] cursor-pointer">+ 自訂函式 fn</button>
+              </div>
+            </div>
+            <div id="varsSection" class="space-y-1.5"></div>
+          </div>
+
+          <!-- Procs + Scripts Block Canvas -->
+          <div id="blocksCanvas" class="space-y-2.5 max-h-[470px] overflow-y-auto pr-1"></div>
         </div>
 
         <!-- TAB 2: Media Assets (Photos & Audio) -->
-        <div id="pane-assets" class="hidden p-3 space-y-3 max-h-[640px] overflow-y-auto">
-          <!-- Dropzone & Pickers -->
+        <div id="pane-assets" class="hidden p-3 space-y-3 max-h-[650px] overflow-y-auto">
           <div id="assetDropzone" class="rounded-xl border-2 border-dashed border-[var(--border)] bg-[var(--sidebar)] p-4 text-center space-y-2 transition-colors">
             <p class="text-xs font-semibold">拖放照片、圖片或音訊檔到這裡導入</p>
             <p class="text-xs text-[var(--muted-foreground)]">支援 PNG / JPG / WebP / GIF（角色造型、立繪、背景）與 MP3 / WAV / OGG / M4A（音效與背景音樂）</p>
@@ -153,28 +192,25 @@
             <input id="inputAudio" type="file" accept="audio/*" multiple class="hidden" />
           </div>
 
-          <!-- Images List -->
           <div class="space-y-1.5">
             <div class="flex items-center justify-between text-xs">
-              <span class="font-semibold">圖片素材（可用於 <code class="font-mono text-[var(--code-foreground)]">set_costume</code> / <code class="font-mono text-[var(--code-foreground)]">show_portrait</code>）</span>
+              <span class="font-semibold">圖片素材（<code class="font-mono text-[var(--code-foreground)]">set_costume</code> / <code class="font-mono text-[var(--code-foreground)]">show_portrait</code>）</span>
               <span id="imgCount" class="font-mono text-[var(--muted-foreground)]">0 張</span>
             </div>
             <div id="imageAssetsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
           </div>
 
-          <!-- Audio List -->
           <div class="space-y-1.5 pt-2 border-t border-[var(--border)]">
             <div class="flex items-center justify-between text-xs">
-              <span class="font-semibold">音訊素材（可用於 <code class="font-mono text-[var(--code-foreground)]">play_sound</code> / <code class="font-mono text-[var(--code-foreground)]">stop_sounds</code>）</span>
+              <span class="font-semibold">音訊素材（<code class="font-mono text-[var(--code-foreground)]">play_sound</code> / <code class="font-mono text-[var(--code-foreground)]">stop_sounds</code>）</span>
               <span id="audioCount" class="font-mono text-[var(--muted-foreground)]">0 個</span>
             </div>
             <div id="audioAssetsList" class="space-y-1.5"></div>
           </div>
 
-          <!-- Built-in Synth SFX -->
           <div class="space-y-1.5 pt-2 border-t border-[var(--border)]">
             <div class="flex items-center justify-between text-xs">
-              <span class="font-semibold text-[var(--muted-foreground)]">內建合成音效（免上傳即可直接呼叫 <code class="font-mono">play_sound</code>）</span>
+              <span class="font-semibold text-[var(--muted-foreground)]">內建合成音效（免上傳即可呼叫，上傳同名音檔會自動覆蓋）</span>
             </div>
             <div id="builtinSfxBar" class="flex flex-wrap gap-1.5"></div>
           </div>
@@ -183,10 +219,10 @@
         <!-- TAB 3: Text Script (.bf) -->
         <div id="pane-script" class="hidden p-3 space-y-2">
           <div class="flex items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
-            <span>支援與 Rust <code class="font-mono text-[var(--code-foreground)]">forge_lang</code> 100% 相容的 <code class="font-mono text-[var(--code-foreground)]">.bf</code> 語法</span>
+            <span>與 Rust <code class="font-mono text-[var(--code-foreground)]">forge_lang</code> 100% 相容的 <code class="font-mono text-[var(--code-foreground)]">.bf</code> 語法</span>
             <button id="btnSyncFromText" class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-medium cursor-pointer">解析並同步積木</button>
           </div>
-          <textarea id="scriptEditor" spellcheck="false" rows="24" class="code-area w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg p-3 resize-y focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"></textarea>
+          <textarea id="scriptEditor" spellcheck="false" rows="25" class="code-area w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg p-3 resize-y focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"></textarea>
         </div>
 
         <!-- TAB 4: Bytecode Disassembly -->
@@ -195,7 +231,7 @@
             <span>已啟用常數折疊 (Constant Folding) 與死碼消除 (DCE)</span>
             <span id="bytecodeSummary" class="font-mono text-[var(--foreground)]"></span>
           </div>
-          <pre id="bytecodeView" class="code-area bg-[var(--background)] text-[var(--code-foreground)] border border-[var(--border)] rounded-lg p-3 overflow-auto max-h-[560px] m-0"></pre>
+          <pre id="bytecodeView" class="code-area bg-[var(--background)] text-[var(--code-foreground)] border border-[var(--border)] rounded-lg p-3 overflow-auto max-h-[580px] m-0"></pre>
         </div>
 
         <!-- TAB 5: JSON AST (.bfproj) -->
@@ -204,52 +240,57 @@
             <span>可由桌面版 <code class="font-mono text-[var(--code-foreground)]">forge_player</code> 與 <code class="font-mono text-[var(--code-foreground)]">forge_cli</code> 直接載入</span>
             <button id="btnCopyJson" class="px-2.5 py-1 rounded-md border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer">複製 JSON</button>
           </div>
-          <pre id="jsonView" class="code-area bg-[var(--background)] text-[var(--code-foreground)] border border-[var(--border)] rounded-lg p-3 overflow-auto max-h-[560px] m-0"></pre>
+          <pre id="jsonView" class="code-area bg-[var(--background)] text-[var(--code-foreground)] border border-[var(--border)] rounded-lg p-3 overflow-auto max-h-[580px] m-0"></pre>
         </div>
       </section>
 
-      <!-- Right: Live Stage + Telemetry + Controls + Console -->
+      <!-- Right: Live Stage + Telemetry + Inspector + Console -->
       <section class="lg:col-span-6 space-y-3 min-w-0">
-        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
-          <!-- Stage Header / Metrics -->
+        <div id="stageCard" class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
             <div class="flex items-center gap-2">
               <span class="font-semibold">即時舞台 (960×540)</span>
-              <span id="stageHint" class="text-[var(--muted-foreground)]">點擊舞台聚焦後可用鍵盤操作</span>
+              <span id="stageHint" class="text-[var(--muted-foreground)]">暫停時可拖拉角色擺位</span>
             </div>
-            <div class="flex flex-wrap items-center gap-3 font-mono tabular-nums text-[var(--muted-foreground)]">
+            <div class="flex flex-wrap items-center gap-2.5 font-mono tabular-nums text-[var(--muted-foreground)]">
               <span>FPS <strong id="statFps" class="text-[var(--foreground)]">60</strong></span>
               <span>實體 <strong id="statInst" class="text-[var(--foreground)]">0</strong></span>
               <span>協程 <strong id="statThr" class="text-[var(--foreground)]">0</strong></span>
               <span>指令 <strong id="statOps" class="text-[var(--foreground)]">0</strong></span>
+              <button id="btnFullscreen" title="切換全螢幕舞台" class="px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--foreground)] hover:bg-[var(--sidebar)] cursor-pointer">⛶</button>
             </div>
           </div>
 
-          <!-- Canvas -->
           <div class="relative">
             <canvas id="stage" width="960" height="540" tabindex="0" class="stage-canvas focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"></canvas>
           </div>
 
           <!-- Touch / Quick Input Pad + Live Globals -->
-          <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
             <div class="flex flex-wrap items-center gap-1.5">
               <button data-vkey="left"  class="vkey-btn px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-mono select-none cursor-pointer">◀ 左</button>
               <button data-vkey="right" class="vkey-btn px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-mono select-none cursor-pointer">右 ▶</button>
               <button data-vkey="up"    class="vkey-btn px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-mono select-none cursor-pointer">▲ 上</button>
               <button data-vkey="down"  class="vkey-btn px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-mono select-none cursor-pointer">▼ 下</button>
-              <button data-vkey="space" class="vkey-btn px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-xs font-medium select-none cursor-pointer">Space / 推進對話</button>
+              <button data-vkey="space" class="vkey-btn px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] text-xs font-medium select-none cursor-pointer">Space / 推進</button>
             </div>
-            <div id="globalsBar" class="flex flex-wrap items-center gap-2 text-xs font-mono"></div>
+            <div id="globalsBar" class="flex flex-wrap items-center gap-1.5 text-xs font-mono"></div>
           </div>
+
+          <!-- Live Sprite Transform Readout -->
+          <div id="inspectorBar" class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--border)] text-xs font-mono text-[var(--muted-foreground)]"></div>
         </div>
 
         <!-- Console Output -->
         <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3 space-y-1.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-xs font-semibold">主控台輸出 / 對話紀錄</span>
-            <button id="btnClearLog" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">清除</button>
+            <div class="flex items-center gap-2">
+              <span id="saveStatus" class="text-xs text-[var(--muted-foreground)]"></span>
+              <button id="btnClearLog" class="text-xs text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer">清除</button>
+            </div>
           </div>
-          <div id="consoleLog" class="code-area bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5 h-36 overflow-y-auto text-xs space-y-0.5"></div>
+          <div id="consoleLog" class="code-area bg-[var(--background)] border border-[var(--border)] rounded-lg p-2.5 h-32 overflow-y-auto text-xs space-y-0.5"></div>
         </div>
       </section>
     </div>
@@ -260,7 +301,7 @@
 // 1. EXAMPLES (100% compatible with Rust forge_lang / forge_player)
 // ============================================================================
 const EXAMPLES = {
-  breakout: `// 2D 打磚塊範例（左右方向鍵或 A/D 移動擋板，空白鍵發球）
+  breakout: `// 2D 打磚塊範例（方向鍵或 A/D 移動擋板，空白鍵發球）
 global score = 0
 global lives = 3
 
@@ -304,6 +345,7 @@ sprite Ball {
             goto(0, -200)
             set_velocity(random(-220, 220), 310)
             active = true
+            play_sound("jump")
         }
     }
 
@@ -316,10 +358,12 @@ sprite Ball {
                 active = false
                 set_velocity(0, 0)
                 lives -= 1
+                play_sound("explode")
                 print("球落地！剩餘生命：" + lives + "（按 Space 重新發球）")
                 return
             }
             bounce_on_edge()
+            play_sound("click")
         }
         if touching("Paddle") and vy() < 0 {
             set_velocity(vx() + random(-35, 35), abs(vy()))
@@ -360,7 +404,106 @@ sprite Brick {
 }
 `,
 
-  vn: `// 視覺小說分支範例（點擊舞台或按 Space 推進對話，點擊按鈕或按 1/2 選擇）
+  shooter: `// 2D 太空射擊範例（方向鍵或 WASD 移動，Space 發射雷射）
+global score = 0
+global hp = 5
+global ship_x = 0
+global ship_y = -200
+
+sprite Ship {
+    var speed = 360
+
+    when start {
+        set_background(10, 14, 24)
+        set_shape("rect")
+        set_size(46, 30)
+        set_color(70, 205, 255)
+        goto(0, -200)
+    }
+
+    when tick {
+        var dx = 0
+        var dy = 0
+        if key_down("left") or key_down("a") { dx -= 1 }
+        if key_down("right") or key_down("d") { dx += 1 }
+        if key_down("up") or key_down("w") { dy += 1 }
+        if key_down("down") or key_down("s") { dy -= 1 }
+        ship_x = clamp(x() + dx * speed * dt(), -440, 440)
+        ship_y = clamp(y() + dy * speed * dt(), -240, 180)
+        goto(ship_x, ship_y)
+        set_text("HP " + hp + "  SCORE " + score)
+    }
+
+    when key "space" {
+        broadcast "fire"
+    }
+}
+
+sprite Bullet {
+    when start {
+        hide()
+    }
+
+    when message "fire" {
+        if not is_clone() {
+            clone()
+        }
+    }
+
+    when cloned {
+        show()
+        set_shape("rect")
+        set_size(8, 22)
+        set_color(255, 235, 110)
+        goto(ship_x, ship_y + 22)
+        set_velocity(0, 620)
+        play_sound("laser")
+        forever {
+            if y() > 280 or touching("Meteor") {
+                delete_clone()
+            }
+        }
+    }
+}
+
+sprite Meteor {
+    when start {
+        hide()
+        forever {
+            wait 0.55
+            clone()
+        }
+    }
+
+    when cloned {
+        show()
+        set_shape("circle")
+        var sz = random(28, 48)
+        set_size(sz, sz)
+        set_color(235, 105, 95)
+        goto(random(-420, 420), 270)
+        set_velocity(random(-55, 55), random(-170, -110))
+        forever {
+            if touching("Bullet") {
+                score += 20
+                play_sound("coin")
+                delete_clone()
+            }
+            if touching("Ship") {
+                hp -= 1
+                play_sound("explode")
+                print("被隕石擊中！剩餘 HP: " + hp)
+                delete_clone()
+            }
+            if y() < -290 {
+                delete_clone()
+            }
+        }
+    }
+}
+`,
+
+  vn: `// 視覺小說分支範例（點擊舞台或按 Space 推進逐字對話，點擊選項或按 1~3 分岐）
 global affection = 0
 global route = "未決定"
 
@@ -369,30 +512,34 @@ sprite Director {
         set_background(24, 28, 42)
         hide()
         show_portrait("小夏・微笑", "center")
-        say("小夏", "歡迎來到 BlockForge 網頁工作室！你正在看的是積木編譯出來的視覺小說。")
+        play_sound("chime")
+        say("小夏", "歡迎來到升級版 BlockForge Studio！現在支援逐字打字機特效，還有 55 種以上積木與照片／音訊導入。")
         wait until dialog_done()
 
-        say("小夏", "這套引擎支援 2D、視覺小說和 3D 投影。接下來想先玩哪個方向？")
+        say("小夏", "你可以在左側『圖片 / 音訊』分頁拖進一張角色照片並命名為『小夏・微笑』，舞台會立刻換成你的照片喔！")
         wait until dialog_done()
 
-        choice(["做 2D 彈幕與動作遊戲", "繼續擴充視覺小說立繪與分歧", "用積木寫 3D 空間投影"])
+        choice(["體驗 2D 太空射擊與雷射音效", "把我的照片導入當角色立繪", "挑戰 3D 空間投影積木"])
         wait until choice_result() >= 0
 
         if choice_result() == 0 {
             affection += 1
-            route = "2D 動作"
+            route = "2D 射擊"
+            play_sound("laser")
             show_portrait("小夏・開心", "left")
-            say("小夏", "2D 動作最考驗手感！切回上方範例選單試試『2D 打磚塊』或『彈幕壓測』吧。")
+            say("小夏", "切換上方範例選單選『2D 太空射擊』，按下 Space 就能發射雷射擊落隕石！")
         } else if choice_result() == 1 {
             affection += 2
             route = "視覺小說"
+            play_sound("coin")
             show_portrait("小夏・得意", "right")
-            say("小夏", "選得好！對話框、分支、角色立繪與 save/load 存檔都內建成標準積木了。")
+            say("小夏", "切到『圖片 / 音訊』分頁，按『設為舞台背景』或『+ 立繪積木』就能一鍵拼出專屬劇情！")
         } else {
             affection += 3
             route = "3D 探索"
+            play_sound("powerup")
             show_portrait("小夏・驚喜", "center")
-            say("小夏", "進階玩家！你可以直接在左邊修改積木，或切到『3D 互動星體立方』範例。")
+            say("小夏", "你可以直接點開『積木編輯器』裡的運算積木，用 sin / cos 打造 3D 效果！")
         }
         wait until dialog_done()
 
@@ -403,8 +550,7 @@ sprite Director {
 }
 `,
 
-  cube3d: `// 3D 互動旋轉立方點陣（完全使用標準 BlockForge 積木語法進行 3D 透視投影！）
-// 方向鍵可加速旋轉，或自動公轉
+  cube3d: `// 3D 互動旋轉立方點陣（標準 BlockForge 積木語法進行 3D 透視投影）
 global rx = 25
 global ry = 0
 
@@ -453,13 +599,10 @@ sprite Voxel {
         show()
         set_shape("circle")
         forever {
-            // 繞 Y 軸旋轉
             var x1 = px * cos(ry) - pz * sin(ry)
             var z1 = px * sin(ry) + pz * cos(ry)
-            // 繞 X 軸旋轉
             var y2 = py * cos(rx) - z1 * sin(rx)
             var z2 = py * sin(rx) + z1 * cos(rx)
-            // 透視投影
             var depth = z2 + 380
             var sc = 420 / depth
             goto(x1 * sc, y2 * sc)
@@ -474,7 +617,7 @@ sprite Voxel {
 }
 `,
 
-  stress: `// 500 個並行分身協程壓測（按 Space 再追加 100 顆，方向鍵控制吸力中心）
+  stress: `// 分身協程壓測（按 Space 追加 100 顆）
 global total = 0
 global bounces = 0
 
@@ -488,6 +631,7 @@ sprite Spawner {
     }
 
     when key "space" {
+        play_sound("powerup")
         repeat 100 {
             clone()
         }
@@ -510,11 +654,34 @@ sprite Spawner {
         }
     }
 }
+`,
+
+  blank: `// 空白專案：從左側積木面板點擊或拖拉開始拼裝你的遊戲
+global score = 0
+
+sprite Player {
+    var speed = 260
+
+    when start {
+        set_background(20, 24, 34)
+        set_shape("rect")
+        set_size(64, 64)
+        set_color(72, 175, 255)
+        goto(0, 0)
+    }
+
+    when tick {
+        if key_down("left")  { move(-speed * dt(), 0) }
+        if key_down("right") { move(speed * dt(), 0) }
+        if key_down("up")    { move(0, speed * dt()) }
+        if key_down("down")  { move(0, -speed * dt()) }
+    }
+}
 `
 };
 
 // ============================================================================
-// 2. FORGE_LANG: LEXER, PARSER, PRETTY-PRINTER, COMPILER (mirrors Rust crate)
+// 2. FORGE_LANG: LEXER, PARSER, PRETTY-PRINTER, COMPILER
 // ============================================================================
 const KEYWORDS = new Set([
   "global","sprite","var","fn","when","if","else","repeat","forever","while",
@@ -689,9 +856,7 @@ function parseProject(src) {
     if (isKw("return")) {
       const ln = peek().line;
       next();
-      if (peek().line === ln && !isSym("}") && peek().t !== "Eof") {
-        return { Return: expr() };
-      }
+      if (peek().line === ln && !isSym("}") && peek().t !== "Eof") return { Return: expr() };
       return { Return: null };
     }
     const name = ident();
@@ -826,9 +991,7 @@ function printExpr(e, parent = 0) {
   if ("Var" in e) return e.Var;
   if ("List" in e) return `[${e.List.map(x => printExpr(x, 0)).join(", ")}]`;
   if ("Call" in e) return `${e.Call[0]}(${e.Call[1].map(x => printExpr(x, 0)).join(", ")})`;
-  if ("Un" in e) {
-    return e.Un[0] === "Neg" ? `-${printExpr(e.Un[1], 6)}` : `not ${printExpr(e.Un[1], 6)}`;
-  }
+  if ("Un" in e) return e.Un[0] === "Neg" ? `-${printExpr(e.Un[1], 6)}` : `not ${printExpr(e.Un[1], 6)}`;
   if ("Bin" in e) {
     const [op, l, r] = e.Bin;
     const p = PREC[op];
@@ -851,11 +1014,8 @@ function printStmt(s, level) {
   if ("If" in s) {
     const [c, t, e] = s.If;
     let out = `if ${printExpr(c)} ${printBlock(t, level)}`;
-    if (e.length === 1 && typeof e[0] === "object" && "If" in e[0]) {
-      out += " else " + printStmt(e[0], level);
-    } else if (e.length > 0) {
-      out += " else " + printBlock(e, level);
-    }
+    if (e.length === 1 && typeof e[0] === "object" && "If" in e[0]) out += " else " + printStmt(e[0], level);
+    else if (e.length > 0) out += " else " + printBlock(e, level);
     return out;
   }
   if ("Repeat" in s) return `repeat ${printExpr(s.Repeat[0])} ${printBlock(s.Repeat[1], level)}`;
@@ -894,7 +1054,6 @@ function printProject(proj) {
   return lines.join("\n") + "\n";
 }
 
-// Constant folding & compiler to compact bytecode
 function foldExpr(e) {
   if ("Bin" in e) {
     const op = e.Bin[0], l = foldExpr(e.Bin[1]), r = foldExpr(e.Bin[2]);
@@ -979,12 +1138,8 @@ function compileProject(proj) {
     });
 
     function compileChunk(name, loc, params, body, isProc) {
-      const code = [];
-      const consts = [];
-      const constMap = new Map();
-      const locals = new Map();
+      const code = [], consts = [], constMap = new Map(), locals = new Map();
       let nLocals = 0;
-
       const emit = (op) => { code.push(op); return code.length - 1; };
       const here = () => code.length;
       const newLocal = () => nLocals++;
@@ -993,9 +1148,7 @@ function compileProject(proj) {
         const key = (typeof v) + ":" + String(v);
         if (constMap.has(key)) return constMap.get(key);
         const idx = consts.length;
-        consts.push(v);
-        constMap.set(key, idx);
-        return idx;
+        consts.push(v); constMap.set(key, idx); return idx;
       };
       const resolve = (n) => {
         if (locals.has(n)) return ["L", locals.get(n)];
@@ -1006,7 +1159,6 @@ function compileProject(proj) {
       };
       const emitLoad = (slot) => emit([slot[0] === "L" ? "LoadLocal" : slot[0] === "V" ? "LoadVar" : "LoadGlobal", slot[1]]);
       const emitStore = (slot) => emit([slot[0] === "L" ? "StoreLocal" : slot[0] === "V" ? "StoreVar" : "StoreGlobal", slot[1]]);
-
       for (const p of params) declare(p);
 
       function compileBlock(stmts) {
@@ -1017,170 +1169,76 @@ function compileProject(proj) {
       }
       function compileCall(cname, cargs) {
         let opKind, arity, id = cname;
-        if (procIdx.has(cname)) {
-          opKind = "CallProc";
-          id = procIdx.get(cname).id;
-          arity = procIdx.get(cname).arity;
-        } else if (cname in BUILTIN_ARITY) {
-          opKind = "CallBuiltin";
-          arity = BUILTIN_ARITY[cname];
-        } else if (cname in API_ARITY) {
-          opKind = "CallHost";
-          arity = API_ARITY[cname];
-        } else {
-          errors.push(`${loc}: 未知積木 '${cname}'`);
-          emit(["Nil"]);
-          return;
-        }
-        if (cargs.length !== arity) {
-          errors.push(`${loc}: '${cname}' 需要 ${arity} 個參數，但收到 ${cargs.length} 個`);
-          emit(["Nil"]);
-          return;
-        }
+        if (procIdx.has(cname)) { opKind = "CallProc"; id = procIdx.get(cname).id; arity = procIdx.get(cname).arity; }
+        else if (cname in BUILTIN_ARITY) { opKind = "CallBuiltin"; arity = BUILTIN_ARITY[cname]; }
+        else if (cname in API_ARITY) { opKind = "CallHost"; arity = API_ARITY[cname]; }
+        else { errors.push(`${loc}: 未知積木 '${cname}'`); emit(["Nil"]); return; }
+        if (cargs.length !== arity) { errors.push(`${loc}: '${cname}' 需要 ${arity} 個參數，但收到 ${cargs.length} 個`); emit(["Nil"]); return; }
         for (const a of cargs) compileExpr(a);
         emit([opKind, id, cargs.length]);
       }
-      function compileExpr(raw) {
-        const e = foldExpr(raw);
-        compileFolded(e);
-      }
+      function compileExpr(raw) { compileFolded(foldExpr(raw)); }
       function compileFolded(e) {
         if ("Num" in e) { emit(["Const", addConst(e.Num)]); return; }
         if ("Str" in e) { emit(["Const", addConst(e.Str)]); return; }
         if ("Bool" in e) { emit([e.Bool ? "True" : "False"]); return; }
-        if ("Var" in e) {
-          const sl = resolve(e.Var);
-          if (sl) emitLoad(sl); else emit(["Nil"]);
-          return;
-        }
-        if ("List" in e) {
-          for (const it of e.List) compileFolded(it);
-          emit(["MakeList", e.List.length]);
-          return;
-        }
-        if ("Un" in e) {
-          compileFolded(e.Un[1]);
-          emit([e.Un[0]]);
-          return;
-        }
+        if ("Var" in e) { const sl = resolve(e.Var); if (sl) emitLoad(sl); else emit(["Nil"]); return; }
+        if ("List" in e) { for (const it of e.List) compileFolded(it); emit(["MakeList", e.List.length]); return; }
+        if ("Un" in e) { compileFolded(e.Un[1]); emit([e.Un[0]]); return; }
         if ("Bin" in e) {
           const [op, l, r] = e.Bin;
-          if (op === "And") {
-            compileFolded(l);
-            const j = emit(["AndJump", 0]);
-            compileFolded(r);
-            code[j][1] = here();
-            return;
-          }
-          if (op === "Or") {
-            compileFolded(l);
-            const j = emit(["OrJump", 0]);
-            compileFolded(r);
-            code[j][1] = here();
-            return;
-          }
-          compileFolded(l);
-          compileFolded(r);
-          emit([op]);
-          return;
+          if (op === "And") { compileFolded(l); const j = emit(["AndJump", 0]); compileFolded(r); code[j][1] = here(); return; }
+          if (op === "Or") { compileFolded(l); const j = emit(["OrJump", 0]); compileFolded(r); code[j][1] = here(); return; }
+          compileFolded(l); compileFolded(r); emit([op]); return;
         }
         if ("Call" in e) compileCall(e.Call[0], e.Call[1]);
       }
       function compileStmt(s) {
         if (s === "Stop") { emit(["Stop"]); return; }
-        if ("Local" in s) {
-          compileExpr(s.Local[1]);
-          emit(["StoreLocal", declare(s.Local[0])]);
-          return;
-        }
-        if ("Set" in s) {
-          compileExpr(s.Set[1]);
-          const sl = resolve(s.Set[0]);
-          if (sl) emitStore(sl);
-          return;
-        }
-        if ("Change" in s) {
-          const sl = resolve(s.Change[0]);
-          if (sl) {
-            emitLoad(sl);
-            compileExpr(s.Change[1]);
-            emit(["Add"]);
-            emitStore(sl);
-          }
-          return;
-        }
+        if ("Local" in s) { compileExpr(s.Local[1]); emit(["StoreLocal", declare(s.Local[0])]); return; }
+        if ("Set" in s) { compileExpr(s.Set[1]); const sl = resolve(s.Set[0]); if (sl) emitStore(sl); return; }
+        if ("Change" in s) { const sl = resolve(s.Change[0]); if (sl) { emitLoad(sl); compileExpr(s.Change[1]); emit(["Add"]); emitStore(sl); } return; }
         if ("If" in s) {
           const c = foldExpr(s.If[0]);
-          if ("Bool" in c) {
-            compileBlock(c.Bool ? s.If[1] : s.If[2]);
-            return;
-          }
+          if ("Bool" in c) { compileBlock(c.Bool ? s.If[1] : s.If[2]); return; }
           compileFolded(c);
           const jf = emit(["JumpIfFalse", 0]);
           compileBlock(s.If[1]);
-          if (s.If[2].length === 0) {
-            code[jf][1] = here();
-          } else {
-            const je = emit(["Jump", 0]);
-            code[jf][1] = here();
-            compileBlock(s.If[2]);
-            code[je][1] = here();
-          }
+          if (!s.If[2].length) { code[jf][1] = here(); }
+          else { const je = emit(["Jump", 0]); code[jf][1] = here(); compileBlock(s.If[2]); code[je][1] = here(); }
           return;
         }
         if ("Repeat" in s) {
           const slot = newLocal();
-          compileExpr(s.Repeat[0]);
-          emit(["StoreLocal", slot]);
+          compileExpr(s.Repeat[0]); emit(["StoreLocal", slot]);
           const top = here();
           const chk = emit(["RepeatNext", slot, 0]);
-          compileBlock(s.Repeat[1]);
-          emit(["Loop", top]);
-          code[chk][2] = here();
-          return;
+          compileBlock(s.Repeat[1]); emit(["Loop", top]);
+          code[chk][2] = here(); return;
         }
-        if ("Forever" in s) {
-          const top = here();
-          compileBlock(s.Forever);
-          emit(["Yield"]);
-          emit(["Jump", top]);
-          return;
-        }
+        if ("Forever" in s) { const top = here(); compileBlock(s.Forever); emit(["Yield"]); emit(["Jump", top]); return; }
         if ("While" in s) {
           const c = foldExpr(s.While[0]);
           if ("Bool" in c && !c.Bool) return;
-          const top = here();
-          compileFolded(c);
+          const top = here(); compileFolded(c);
           const jf = emit(["JumpIfFalse", 0]);
-          compileBlock(s.While[1]);
-          emit(["Loop", top]);
-          code[jf][1] = here();
-          return;
+          compileBlock(s.While[1]); emit(["Loop", top]);
+          code[jf][1] = here(); return;
         }
         if ("Wait" in s) { compileExpr(s.Wait); emit(["Wait"]); return; }
         if ("WaitUntil" in s) {
-          const top = here();
-          compileExpr(s.WaitUntil);
-          const jt = emit(["JumpIfTrue", 0]);
-          emit(["Yield"]);
-          emit(["Jump", top]);
-          code[jt][1] = here();
-          return;
+          const top = here(); compileExpr(s.WaitUntil);
+          const jt = emit(["JumpIfTrue", 0]); emit(["Yield"]); emit(["Jump", top]);
+          code[jt][1] = here(); return;
         }
         if ("Broadcast" in s) { compileExpr(s.Broadcast); emit(["Broadcast"]); return; }
         if ("Return" in s) {
-          if (!isProc) {
-            if (s.Return !== null) errors.push(`${loc}: 只有 fn 內才能回傳值`);
-            emit(["Stop"]);
-            return;
-          }
+          if (!isProc) { if (s.Return !== null) errors.push(`${loc}: 只有 fn 內才能回傳值`); emit(["Stop"]); return; }
           if (s.Return !== null) compileExpr(s.Return); else emit(["Nil"]);
-          emit(["Return"]);
-          return;
+          emit(["Return"]); return;
         }
         if ("Call" in s) { compileCall(s.Call[0], s.Call[1]); emit(["Pop"]); }
       }
-
       compileBlock(body);
       if (isProc) { emit(["Nil"]); emit(["Return"]); } else { emit(["Stop"]); }
       return { name, code, consts, nParams: params.length, nLocals };
@@ -1193,7 +1251,6 @@ function compileProject(proj) {
     });
     sprites.push({ name: sp.name, vars, procs, scripts });
   }
-
   if (errors.length) throw new Error(errors.join("\n"));
   let opCount = 0;
   for (const s of sprites) {
@@ -1224,7 +1281,7 @@ function disasmProgram(prog) {
 }
 
 // ============================================================================
-// 3. COROUTINE VM + 2D/VN WORLD RUNTIME (mirrors forge_vm + forge_world)
+// 3. COROUTINE VM + 2D/VN WORLD RUNTIME (with sprite bucket index & typewriter)
 // ============================================================================
 const PALETTE = [
   [66,135,245],[245,87,66],[76,200,120],[245,196,66],
@@ -1240,8 +1297,7 @@ const isTruthy = (v) => {
   if (typeof v === "boolean") return v;
   if (typeof v === "number") return v !== 0 && !Number.isNaN(v);
   if (typeof v === "string") return v.length > 0 && v !== "false";
-  if (v === null || v === undefined) return false;
-  return true;
+  return v !== null && v !== undefined;
 };
 const toStr = (v) => {
   if (v === null || v === undefined) return "";
@@ -1273,7 +1329,9 @@ class ForgeRuntime {
     this.onSound = onSound || (() => {});
     this.globals = program.globals.map(g => deepCopy(g.init));
     this.globalNames = program.globals.map(g => g.name);
-    this.sprites = program.sprites.map(s => {
+    this.spriteNameToIdx = new Map();
+    this.sprites = program.sprites.map((s, si) => {
+      this.spriteNameToIdx.set(s.name, si);
       const m = { ...s, onStart: [], onTick: [], onClicked: [], onCloned: [], onKey: new Map(), onMsg: new Map() };
       s.scripts.forEach((sc, idx) => {
         const ev = sc.event;
@@ -1293,6 +1351,10 @@ class ForgeRuntime {
       return m;
     });
 
+    // Optimization: per-sprite live instance buckets make touching()/distance_to() O(k) instead of scanning all entities
+    this.spriteBuckets = this.sprites.map(() => new Set());
+    this._drawBuf = [];
+
     this.instances = [];
     this.freeIds = [];
     this.liveInstances = 0;
@@ -1308,7 +1370,7 @@ class ForgeRuntime {
     this.background = [24, 26, 33];
     this.camera = [0, 0];
     this.input = { keysDown: new Set(), mouseX: 0, mouseY: 0, mouseDown: false };
-    this.novel = { dialog: null, dialogDone: false, choices: null, choiceResult: -1, portraits: [] };
+    this.novel = { dialog: null, dialogShownChars: 0, dialogDone: false, choices: null, choiceResult: -1, portraits: [] };
     this.saves = new Map();
     this.pendingBroadcasts = [];
     this.killCurrent = false;
@@ -1341,6 +1403,7 @@ class ForgeRuntime {
       color: [...PALETTE[spriteIdx % PALETTE.length]], alpha: 1, shape: "rect",
       costume: null, text: null, layer: 0, visible: true
     };
+    this.spriteBuckets[spriteIdx].add(id);
     return id;
   }
 
@@ -1398,12 +1461,16 @@ class ForgeRuntime {
     }
   }
 
-  keyUp(key) {
-    this.input.keysDown.delete(key.toLowerCase());
-  }
+  keyUp(key) { this.input.keysDown.delete(key.toLowerCase()); }
 
+  // First click finishes typewriter reveal; second click advances dialogue
   advanceDialog() {
     if (this.novel.dialog) {
+      const total = [...this.novel.dialog.text].length;
+      if (this.novel.dialogShownChars < total) {
+        this.novel.dialogShownChars = total;
+        return true;
+      }
       this.novel.dialog = null;
       this.novel.dialogDone = true;
       return true;
@@ -1420,6 +1487,15 @@ class ForgeRuntime {
     return false;
   }
 
+  pickEntity(wx, wy) {
+    const ordered = this.drawOrder();
+    for (let i = ordered.length - 1; i >= 0; i--) {
+      const [id, e] = ordered[i];
+      if (Math.abs(wx - e.x) <= Math.max(12, e.w * 0.5) && Math.abs(wy - e.y) <= Math.max(12, e.h * 0.5)) return id;
+    }
+    return null;
+  }
+
   click(wx, wy) {
     this.input.mouseX = wx; this.input.mouseY = wy; this.input.mouseDown = true;
     if (this.novel.choices) {
@@ -1434,18 +1510,16 @@ class ForgeRuntime {
       return;
     }
     if (this.advanceDialog()) return;
-    const ordered = this.drawOrder();
-    for (let i = ordered.length - 1; i >= 0; i--) {
-      const [id, e] = ordered[i];
-      if (Math.abs(wx - e.x) <= e.w * 0.5 && Math.abs(wy - e.y) <= e.h * 0.5) {
-        for (const sc of this.sprites[e.sprite].onClicked) this.spawnOrRestart(id, e.sprite, sc);
-        return;
-      }
+    const hitId = this.pickEntity(wx, wy);
+    if (hitId !== null) {
+      const e = this.entities[hitId];
+      for (const sc of this.sprites[e.sprite].onClicked) this.spawnOrRestart(hitId, e.sprite, sc);
     }
   }
 
   drawOrder() {
-    const out = [];
+    const out = this._drawBuf;
+    out.length = 0;
     for (let i = 0; i < this.entities.length; i++) {
       const e = this.entities[i];
       if (e && e.visible) out.push([i, e]);
@@ -1459,9 +1533,16 @@ class ForgeRuntime {
     this.time += dt;
     this.frames++;
 
+    // Advance VN typewriter smoothly (~45 chars/sec)
+    if (this.novel.dialog) {
+      const total = [...this.novel.dialog.text].length;
+      if (this.novel.dialogShownChars < total) {
+        this.novel.dialogShownChars = Math.min(total, this.novel.dialogShownChars + dt * 45);
+      }
+    }
+
     while (this.pendingBroadcasts.length) this.broadcast(this.pendingBroadcasts.shift());
 
-    // Start `when tick` scripts if not currently running
     if (this.sprites.some(s => s.onTick.length > 0)) {
       const running = new Set();
       for (const t of this.threads) if (!t.done) running.add(`${t.inst}:${t.script}`);
@@ -1499,8 +1580,8 @@ class ForgeRuntime {
       const code = chunk.code;
       const stack = t.stack;
       let pc = frame.pc;
-
       let switchFrame = false;
+
       while (true) {
         const op = code[pc++];
         const k = op[0];
@@ -1510,14 +1591,9 @@ class ForgeRuntime {
         else if (k === "False") stack.push(false);
         else if (k === "LoadLocal") stack.push(stack[base + op[1]]);
         else if (k === "StoreLocal") stack[base + op[1]] = stack.pop();
-        else if (k === "LoadVar") {
-          const inst = this.instances[t.inst];
-          stack.push(inst ? inst.vars[op[1]] : null);
-        } else if (k === "StoreVar") {
-          const v = stack.pop();
-          const inst = this.instances[t.inst];
-          if (inst) inst.vars[op[1]] = v;
-        } else if (k === "LoadGlobal") stack.push(this.globals[op[1]]);
+        else if (k === "LoadVar") { const inst = this.instances[t.inst]; stack.push(inst ? inst.vars[op[1]] : null); }
+        else if (k === "StoreVar") { const v = stack.pop(); const inst = this.instances[t.inst]; if (inst) inst.vars[op[1]] = v; }
+        else if (k === "LoadGlobal") stack.push(this.globals[op[1]]);
         else if (k === "StoreGlobal") this.globals[op[1]] = stack.pop();
         else if (k === "Add") {
           const b = stack.pop(), a = stack.pop();
@@ -1536,34 +1612,21 @@ class ForgeRuntime {
         else if (k === "Le") { const b = stack.pop(); stack.push(looseCmp(stack.pop(), b) <= 0); }
         else if (k === "Gt") { const b = stack.pop(); stack.push(looseCmp(stack.pop(), b) > 0); }
         else if (k === "Ge") { const b = stack.pop(); stack.push(looseCmp(stack.pop(), b) >= 0); }
-        else if (k === "MakeList") {
-          const n = op[1];
-          stack.push(stack.splice(stack.length - n, n));
-        } else if (k === "Jump") pc = op[1];
+        else if (k === "MakeList") stack.push(stack.splice(stack.length - op[1], op[1]));
+        else if (k === "Jump") pc = op[1];
         else if (k === "JumpIfFalse") { if (!isTruthy(stack.pop())) pc = op[1]; }
         else if (k === "JumpIfTrue") { if (isTruthy(stack.pop())) pc = op[1]; }
         else if (k === "AndJump") { if (!isTruthy(stack[stack.length - 1])) pc = op[1]; else stack.pop(); }
         else if (k === "OrJump") { if (isTruthy(stack[stack.length - 1])) pc = op[1]; else stack.pop(); }
-        else if (k === "Loop") {
-          pc = op[1];
-          if (++backEdges >= LOOP_BUDGET) { frame.pc = pc; t.wakeAt = this.time; return; }
-        } else if (k === "RepeatNext") {
-          const idx = base + op[1];
-          const c = toNum(stack[idx]);
-          if (c < 0.5) pc = op[2]; else stack[idx] = c - 1;
-        } else if (k === "Pop") stack.pop();
+        else if (k === "Loop") { pc = op[1]; if (++backEdges >= LOOP_BUDGET) { frame.pc = pc; t.wakeAt = this.time; return; } }
+        else if (k === "RepeatNext") { const idx = base + op[1]; const c = toNum(stack[idx]); if (c < 0.5) pc = op[2]; else stack[idx] = c - 1; }
+        else if (k === "Pop") stack.pop();
         else if (k === "Yield") { frame.pc = pc; t.wakeAt = this.time; return; }
-        else if (k === "Wait") {
-          const secs = Math.max(0, toNum(stack.pop()));
-          frame.pc = pc; t.wakeAt = this.time + secs; return;
-        } else if (k === "Broadcast") {
-          this.broadcast(toStr(stack.pop()));
-        } else if (k === "CallProc") {
+        else if (k === "Wait") { const secs = Math.max(0, toNum(stack.pop())); frame.pc = pc; t.wakeAt = this.time + secs; return; }
+        else if (k === "Broadcast") this.broadcast(toStr(stack.pop()));
+        else if (k === "CallProc") {
           frame.pc = pc;
-          if (t.frames.length >= 256) {
-            this.onLog(`[warning] 遞迴過深，已中止腳本`);
-            t.done = true; return;
-          }
+          if (t.frames.length >= 256) { this.onLog("[warning] 遞迴過深，已中止腳本"); t.done = true; return; }
           const callee = this.sprites[t.sprite].procs[op[1]];
           const newBase = stack.length - op[2];
           for (let j = op[2]; j < callee.nLocals; j++) stack.push(null);
@@ -1572,15 +1635,13 @@ class ForgeRuntime {
         } else if (k === "Return") {
           const v = stack.pop();
           const f = t.frames.pop();
-          if (t.frames.length === 0) { t.done = true; return; }
-          stack.length = f.base;
-          stack.push(v);
+          if (!t.frames.length) { t.done = true; return; }
+          stack.length = f.base; stack.push(v);
           switchFrame = true; break;
         } else if (k === "Stop") { t.done = true; return; }
         else if (k === "CallBuiltin") {
           const args = stack.splice(stack.length - op[2], op[2]);
-          const res = this.callBuiltin(op[1], t.inst, args);
-          stack.push(res);
+          stack.push(this.callBuiltin(op[1], t.inst, args));
           if (this.killCurrent || this.stopAll) { frame.pc = pc; return; }
         } else if (k === "CallHost") {
           const args = stack.splice(stack.length - op[2], op[2]);
@@ -1648,6 +1709,7 @@ class ForgeRuntime {
       case "delete_clone": {
         const inst = this.instances[me];
         if (inst && inst.isClone) {
+          this.spriteBuckets[inst.sprite].delete(me);
           this.instances[me] = null;
           this.entities[me] = null;
           this.freeIds.push(me);
@@ -1684,6 +1746,7 @@ class ForgeRuntime {
       case "say": {
         const speaker = toStr(a[0]), text = toStr(a[1]);
         this.novel.dialog = { speaker, text };
+        this.novel.dialogShownChars = 0;
         this.novel.dialogDone = false;
         this.onLog(speaker ? `${speaker}: ${text}` : text);
         return null;
@@ -1734,11 +1797,13 @@ class ForgeRuntime {
       case "touching_edge":
         return e.x - e.w / 2 <= L || e.x + e.w / 2 >= R || e.y - e.h / 2 <= B || e.y + e.h / 2 >= T;
       case "touching": {
-        const targetIdx = this.sprites.findIndex(s => s.name === toStr(a[0]));
-        if (targetIdx < 0) return false;
-        for (let i = 0; i < this.entities.length; i++) {
+        const targetIdx = this.spriteNameToIdx.get(toStr(a[0]));
+        if (targetIdx === undefined) return false;
+        const bucket = this.spriteBuckets[targetIdx];
+        for (const i of bucket) {
+          if (i === me) continue;
           const o = this.entities[i];
-          if (!o || i === me || o.sprite !== targetIdx || !o.visible) continue;
+          if (!o || !o.visible) continue;
           if (e.shape === "circle" && o.shape === "circle") {
             const rad = Math.min(e.w, e.h) / 2 + Math.min(o.w, o.h) / 2;
             if ((e.x - o.x) ** 2 + (e.y - o.y) ** 2 <= rad * rad) return true;
@@ -1749,11 +1814,13 @@ class ForgeRuntime {
         return false;
       }
       case "distance_to": {
-        const targetIdx = this.sprites.findIndex(s => s.name === toStr(a[0]));
+        const targetIdx = this.spriteNameToIdx.get(toStr(a[0]));
+        if (targetIdx === undefined) return Infinity;
         let best = Infinity;
-        for (let i = 0; i < this.entities.length; i++) {
+        for (const i of this.spriteBuckets[targetIdx]) {
+          if (i === me) continue;
           const o = this.entities[i];
-          if (!o || i === me || o.sprite !== targetIdx || !o.visible) continue;
+          if (!o || !o.visible) continue;
           best = Math.min(best, Math.hypot(o.x - e.x, o.y - e.y));
         }
         return best;
@@ -1773,53 +1840,153 @@ class ForgeRuntime {
 }
 
 // ============================================================================
-// 4. VISUAL BLOCK EDITOR UI + CANVAS RENDERER + STUDIO CONTROLLER
+// 4. EXPANDED 55+ BLOCK CATALOG + STATE + AUDIO ENGINE
 // ============================================================================
-const PALETTE_BLOCKS = [
-  { label: "移動 move(dx, dy)", cat: "motion", make: () => ({ Call: ["move", [{ Num: 10 }, { Num: 0 }]] }) },
-  { label: "瞬移 goto(x, y)", cat: "motion", make: () => ({ Call: ["goto", [{ Num: 0 }, { Num: 0 }]] }) },
-  { label: "速度 set_velocity", cat: "motion", make: () => ({ Call: ["set_velocity", [{ Num: 180 }, { Num: 180 }]] }) },
-  { label: "顏色 set_color", cat: "looks", make: () => ({ Call: ["set_color", [{ Num: 90 }, { Num: 190 }, { Num: 255 }]] }) },
-  { label: "大小 set_size", cat: "looks", make: () => ({ Call: ["set_size", [{ Num: 80 }, { Num: 80 }]] }) },
-  { label: "圖片造型 set_costume", cat: "looks", make: () => ({ Call: ["set_costume", [{ Str: firstImageKey() }]] }) },
-  { label: "重複 repeat", cat: "ctrl", make: () => ({ Repeat: [{ Num: 5 }, [{ Call: ["move", [{ Num: 10 }, { Num: 0 }]] }]] }) },
-  { label: "永遠 forever", cat: "ctrl", make: () => ({ Forever: [{ Call: ["bounce_on_edge", []] }] }) },
-  { label: "如果 if", cat: "ctrl", make: () => ({ If: [{ Call: ["touching_edge", []] }, [{ Call: ["bounce_on_edge", []] }], []] }) },
-  { label: "等待 wait", cat: "ctrl", make: () => ({ Wait: { Num: 0.5 } }) },
-  { label: "對話 say", cat: "novel", make: () => ({ Call: ["say", [{ Str: "角色" }, { Str: "你好！" }]] }) },
-  { label: "立繪 show_portrait", cat: "novel", make: () => ({ Call: ["show_portrait", [{ Str: firstImageKey() }, { Str: "center" }]] }) },
-  { label: "等對話完 wait until", cat: "novel", make: () => ({ WaitUntil: { Call: ["dialog_done", []] } }) },
-  { label: "播放音效 play_sound", cat: "fn", make: () => ({ Call: ["play_sound", [{ Str: firstAudioKey() }]] }) },
-  { label: "停止音效 stop_sounds", cat: "fn", make: () => ({ Call: ["stop_sounds", []] }) },
-  { label: "變數 += 1", cat: "var", make: () => ({ Change: ["score", { Num: 1 }] }) },
-  { label: "分身 clone()", cat: "ctrl", make: () => ({ Call: ["clone", []] }) },
-  { label: "印出 print()", cat: "looks", make: () => ({ Call: ["print", [{ Str: "Hello" }]] }) },
+const CATEGORIES = [
+  { id: "all",      label: "全部" },
+  { id: "event",    label: "⚡ 事件" },
+  { id: "motion",   label: "🔵 移動/鏡頭" },
+  { id: "looks",    label: "🩵 外觀" },
+  { id: "ctrl",     label: "🟡 控制/分身" },
+  { id: "novel",    label: "🟢 視覺小說" },
+  { id: "audio",    label: "🩷 音訊" },
+  { id: "var",      label: "🟠 變數/清單" },
+  { id: "reporter", label: "🟣 偵測/運算" },
 ];
+
+const PALETTE_ITEMS = [
+  // --- Events (hat blocks: create new script in current sprite) ---
+  { kind: "hat", cat: "event", label: "當遊戲開始 when start", kw: "start event 開始", make: () => ({ event: "Start", body: [] }) },
+  { kind: "hat", cat: "event", label: "每幀更新 when tick", kw: "tick update frame 每幀", make: () => ({ event: "Tick", body: [] }) },
+  { kind: "hat", cat: "event", label: "當按下按鍵 when key", kw: "key keyboard 按鍵", make: () => ({ event: { Key: "space" }, body: [] }) },
+  { kind: "hat", cat: "event", label: "當收到廣播 when message", kw: "message broadcast 廣播", make: () => ({ event: { Message: "go" }, body: [] }) },
+  { kind: "hat", cat: "event", label: "當角色被點 when clicked", kw: "click mouse 點擊", make: () => ({ event: "Clicked", body: [] }) },
+  { kind: "hat", cat: "event", label: "當分身產生 when cloned", kw: "clone spawn 分身", make: () => ({ event: "Cloned", body: [] }) },
+
+  // --- Motion & Camera ---
+  { kind: "stmt", cat: "motion", label: "定位 goto(x, y)", kw: "goto pos 座標 定位 瞬移", make: () => ({ Call: ["goto", [{ Num: 0 }, { Num: 0 }]] }) },
+  { kind: "stmt", cat: "motion", label: "平移 move(dx, dy)", kw: "move shift 移動", make: () => ({ Call: ["move", [{ Num: 10 }, { Num: 0 }]] }) },
+  { kind: "stmt", cat: "motion", label: "前進 forward(n)", kw: "forward step 前進 步", make: () => ({ Call: ["forward", [{ Num: 10 }]] }) },
+  { kind: "stmt", cat: "motion", label: "設 X set_x(x)", kw: "set_x x 水平", make: () => ({ Call: ["set_x", [{ Num: 0 }]] }) },
+  { kind: "stmt", cat: "motion", label: "設 Y set_y(y)", kw: "set_y y 垂直", make: () => ({ Call: ["set_y", [{ Num: 0 }]] }) },
+  { kind: "stmt", cat: "motion", label: "旋轉 turn(deg)", kw: "turn rotate 旋轉 轉向", make: () => ({ Call: ["turn", [{ Num: 15 }]] }) },
+  { kind: "stmt", cat: "motion", label: "設角度 set_angle(deg)", kw: "angle direction 角度", make: () => ({ Call: ["set_angle", [{ Num: 0 }]] }) },
+  { kind: "stmt", cat: "motion", label: "設速度 set_velocity(vx, vy)", kw: "velocity speed physics 速度 物理", make: () => ({ Call: ["set_velocity", [{ Num: 180 }, { Num: 180 }]] }) },
+  { kind: "stmt", cat: "motion", label: "碰邊反彈 bounce_on_edge()", kw: "bounce edge 反彈 邊界", make: () => ({ Call: ["bounce_on_edge", []] }) },
+  { kind: "stmt", cat: "motion", label: "鏡頭移動 camera_goto(x, y)", kw: "camera 鏡頭 相機", make: () => ({ Call: ["camera_goto", [{ Num: 0 }, { Num: 0 }]] }) },
+  { kind: "stmt", cat: "motion", label: "鏡頭跟隨 camera_follow()", kw: "camera follow 跟隨 鏡頭", make: () => ({ Call: ["camera_follow", []] }) },
+
+  // --- Looks ---
+  { kind: "stmt", cat: "looks", label: "顯示 show()", kw: "show visible 顯示", make: () => ({ Call: ["show", []] }) },
+  { kind: "stmt", cat: "looks", label: "隱藏 hide()", kw: "hide invisible 隱藏", make: () => ({ Call: ["hide", []] }) },
+  { kind: "stmt", cat: "looks", label: "設尺寸 set_size(w, h)", kw: "size width height 大小 尺寸", make: () => ({ Call: ["set_size", [{ Num: 64 }, { Num: 64 }]] }) },
+  { kind: "stmt", cat: "looks", label: "設顏色 set_color(r, g, b)", kw: "color rgb 顏色", make: () => ({ Call: ["set_color", [{ Num: 90 }, { Num: 190 }, { Num: 255 }]] }) },
+  { kind: "stmt", cat: "looks", label: "透明度 set_alpha(a)", kw: "alpha opacity 透明", make: () => ({ Call: ["set_alpha", [{ Num: 0.8 }]] }) },
+  { kind: "stmt", cat: "looks", label: "形狀 set_shape(rect/circle)", kw: "shape circle rect 圓形 矩形", make: () => ({ Call: ["set_shape", [{ Str: "circle" }]] }) },
+  { kind: "stmt", cat: "looks", label: "圖片造型 set_costume(圖名)", kw: "costume image photo 圖片 照片 造型", make: () => ({ Call: ["set_costume", [{ Str: firstImageKey() }]] }) },
+  { kind: "stmt", cat: "looks", label: "圖層 set_layer(z)", kw: "layer z depth 圖層 層級", make: () => ({ Call: ["set_layer", [{ Num: 1 }]] }) },
+  { kind: "stmt", cat: "looks", label: "頭頂文字 set_text(文字)", kw: "text label 文字 標籤", make: () => ({ Call: ["set_text", [{ Str: "Hello" }]] }) },
+  { kind: "stmt", cat: "looks", label: "背景色 set_background(r,g,b)", kw: "background bg 背景", make: () => ({ Call: ["set_background", [{ Num: 20 }, { Num: 24 }, { Num: 36 }]] }) },
+  { kind: "stmt", cat: "looks", label: "印出除錯 print(msg)", kw: "print log debug 印出", make: () => ({ Call: ["print", [{ Str: "Debug" }]] }) },
+
+  // --- Control & Clones ---
+  { kind: "stmt", cat: "ctrl", label: "如果 if", kw: "if condition 如果 條件", make: () => ({ If: [{ Call: ["touching_edge", []] }, [{ Call: ["bounce_on_edge", []] }], []] }) },
+  { kind: "stmt", cat: "ctrl", label: "如果否則 if / else", kw: "if else 如果 否則", make: () => ({ If: [{ Bin: ["Gt", { Var: firstVarName() }, { Num: 0 }] }, [{ Call: ["print", [{ Str: "成立" }]] }], [{ Call: ["print", [{ Str: "不成立" }]] }]] }) },
+  { kind: "stmt", cat: "ctrl", label: "重複次數 repeat", kw: "repeat loop 重複 次數 迴圈", make: () => ({ Repeat: [{ Num: 5 }, [{ Call: ["move", [{ Num: 10 }, { Num: 0 }]] }]] }) },
+  { kind: "stmt", cat: "ctrl", label: "永遠執行 forever", kw: "forever loop 永遠 無限", make: () => ({ Forever: [{ Call: ["turn", [{ Num: 3 }]] }] }) },
+  { kind: "stmt", cat: "ctrl", label: "條件迴圈 while", kw: "while loop 當 迴圈", make: () => ({ While: [{ Bin: ["Lt", { Call: ["x", []] }, { Num: 200 }] }, [{ Call: ["move", [{ Num: 4 }, { Num: 0 }]] }, { Wait: { Num: 0 } }]] }) },
+  { kind: "stmt", cat: "ctrl", label: "等待秒數 wait", kw: "wait sleep delay 等待 秒", make: () => ({ Wait: { Num: 0.5 } }) },
+  { kind: "stmt", cat: "ctrl", label: "等待直到 wait until", kw: "wait until 等待 直到", make: () => ({ WaitUntil: { Call: ["key_down", [{ Str: "space" }]] } }) },
+  { kind: "stmt", cat: "ctrl", label: "發送廣播 broadcast", kw: "broadcast message 廣播", make: () => ({ Broadcast: { Str: "go" } }) },
+  { kind: "stmt", cat: "ctrl", label: "建立分身 clone()", kw: "clone spawn 分身 複製", make: () => ({ Call: ["clone", []] }) },
+  { kind: "stmt", cat: "ctrl", label: "刪除分身 delete_clone()", kw: "delete clone 刪除 分身", make: () => ({ Call: ["delete_clone", []] }) },
+  { kind: "stmt", cat: "ctrl", label: "返回 return", kw: "return 回傳 返回", make: () => ({ Return: null }) },
+  { kind: "stmt", cat: "ctrl", label: "停止本腳本 stop", kw: "stop 停止", make: () => "Stop" },
+  { kind: "stmt", cat: "ctrl", label: "全部停止 stop_all()", kw: "stop all 全部停止", make: () => ({ Call: ["stop_all", []] }) },
+
+  // --- Visual Novel & Scene ---
+  { kind: "stmt", cat: "novel", label: "對話 say(講者, 內容)", kw: "say dialog 對話 視覺小說", make: () => ({ Call: ["say", [{ Str: "角色" }, { Str: "這是一段對話內容。" }]] }) },
+  { kind: "stmt", cat: "novel", label: "等對話完 wait dialog_done", kw: "dialog done 等待對話", make: () => ({ WaitUntil: { Call: ["dialog_done", []] } }) },
+  { kind: "stmt", cat: "novel", label: "分支選項 choice([...])", kw: "choice branch 選項 分岐", make: () => ({ Call: ["choice", [{ List: [{ Str: "選項 A" }, { Str: "選項 B" }] }]] }) },
+  { kind: "stmt", cat: "novel", label: "等選完 wait choice_result", kw: "choice result 等待選項", make: () => ({ WaitUntil: { Bin: ["Ge", { Call: ["choice_result", []] }, { Num: 0 }] } }) },
+  { kind: "stmt", cat: "novel", label: "顯示立繪 show_portrait", kw: "portrait 立繪 圖片 角色", make: () => ({ Call: ["show_portrait", [{ Str: firstImageKey() }, { Str: "center" }]] }) },
+  { kind: "stmt", cat: "novel", label: "隱藏立繪 hide_portrait", kw: "hide portrait 隱藏立繪", make: () => ({ Call: ["hide_portrait", [{ Str: firstImageKey() }]] }) },
+  { kind: "stmt", cat: "novel", label: "切換場景 load_scene", kw: "scene level 場景 關卡", make: () => ({ Call: ["load_scene", [{ Str: "chapter2" }]] }) },
+  { kind: "stmt", cat: "novel", label: "存檔 save(key, val)", kw: "save 存檔 儲存", make: () => ({ Call: ["save", [{ Str: "progress" }, { Str: "1" }]] }) },
+
+  // --- Audio ---
+  { kind: "stmt", cat: "audio", label: "播放音訊 play_sound(名)", kw: "play sound sfx bgm 音效 音樂", make: () => ({ Call: ["play_sound", [{ Str: firstAudioKey() }]] }) },
+  { kind: "stmt", cat: "audio", label: "停止全部音訊 stop_sounds()", kw: "stop sound mute 停止音效", make: () => ({ Call: ["stop_sounds", []] }) },
+
+  // --- Variables & Lists ---
+  { kind: "stmt", cat: "var", label: "區域變數 var x = 0", kw: "var local 區域變數", make: () => ({ Local: ["temp", { Num: 0 }] }) },
+  { kind: "stmt", cat: "var", label: "設變數值 x = v", kw: "set assign 設為 設定", make: () => ({ Set: [firstVarName(), { Num: 0 }] }) },
+  { kind: "stmt", cat: "var", label: "變數加減 x += 1", kw: "change add inc 增減 加減", make: () => ({ Change: [firstVarName(), { Num: 1 }] }) },
+  { kind: "stmt", cat: "var", label: "清單新增 push(list, v)", kw: "push list array 清單 新增", make: () => ({ Call: ["push", [{ Var: firstVarName() }, { Num: 1 }]] }) },
+  { kind: "stmt", cat: "var", label: "清單修改 put(list, i, v)", kw: "put list set 清單 修改", make: () => ({ Call: ["put", [{ Var: firstVarName() }, { Num: 0 }, { Num: 1 }]] }) },
+  { kind: "stmt", cat: "var", label: "清單移除 remove(list, i)", kw: "remove list pop 清單 移除", make: () => ({ Call: ["remove", [{ Var: firstVarName() }, { Num: 0 }]] }) },
+
+  // --- Reporters (insert expression into focused input pill!) ---
+  { kind: "expr", cat: "reporter", label: '按鍵按下 key_down("space")', kw: "key_down 按鍵 偵測", expr: 'key_down("space")' },
+  { kind: "expr", cat: "reporter", label: '碰撞角色 touching("...")', kw: "touching collision 碰撞", expr: 'touching("Player")' },
+  { kind: "expr", cat: "reporter", label: "碰到邊界 touching_edge()", kw: "edge 邊界", expr: "touching_edge()" },
+  { kind: "expr", cat: "reporter", label: '距離 distance_to("...")', kw: "distance 距離", expr: 'distance_to("Player")' },
+  { kind: "expr", cat: "reporter", label: "滑鼠 X / Y mouse_x()", kw: "mouse 滑鼠 座標", expr: "mouse_x()" },
+  { kind: "expr", cat: "reporter", label: "滑鼠按下 mouse_down()", kw: "mouse click 滑鼠按下", expr: "mouse_down()" },
+  { kind: "expr", cat: "reporter", label: "座標 x() / y()", kw: "x y position 座標", expr: "x()" },
+  { kind: "expr", cat: "reporter", label: "隨機數 random(1, 10)", kw: "random 隨機 亂數", expr: "random(1, 10)" },
+  { kind: "expr", cat: "reporter", label: "範圍限制 clamp(v, lo, hi)", kw: "clamp 限制 區間", expr: "clamp(x(), -440, 440)" },
+  { kind: "expr", cat: "reporter", label: "幀時間 dt() / time()", kw: "dt time 時間", expr: "dt()" },
+  { kind: "expr", cat: "reporter", label: "三角函數 sin(deg) / cos(deg)", kw: "sin cos math 數學 3d", expr: "sin(time() * 90)" },
+  { kind: "expr", cat: "reporter", label: "選項結果 choice_result()", kw: "choice result 選項", expr: "choice_result()" },
+  { kind: "expr", cat: "reporter", label: '讀取存檔 load("key")', kw: "load save 讀檔", expr: 'load("progress")' },
+  { kind: "expr", cat: "reporter", label: "長度 len(list)", kw: "len length 長度 清單", expr: "len(items)" },
+  { kind: "expr", cat: "reporter", label: "取值 get(list, i)", kw: "get index 清單 取值", expr: "get(items, 0)" },
+];
+
+const BUILTIN_SFX = [
+  { key: "hit",     label: "撞擊 hit" },
+  { key: "coin",    label: "得分 coin" },
+  { key: "jump",    label: "跳躍 jump" },
+  { key: "laser",   label: "雷射 laser" },
+  { key: "explode", label: "爆炸 explode" },
+  { key: "powerup", label: "升級 powerup" },
+  { key: "chime",   label: "提示音 chime" },
+  { key: "click",   label: "按鍵 click" },
+];
+
+const AUTOSAVE_KEY = "blockforge_studio_autosave_v2";
 
 let state = {
   project: null,
   program: null,
   runtime: null,
   selectedSprite: 0,
-  selectedScript: 0,
+  // Path to the active statement array: { kind: "script"|"proc", index: number, path: Array<[stmtIdx, "then"|"else"|"body"]> }
+  target: { kind: "script", index: 0, path: [] },
+  activeCat: "all",
+  paletteQuery: "",
   paused: false,
   muted: false,
   fpsEma: 60,
   lastFrameTime: performance.now(),
   accum: 0,
-  // Imported user media assets:
-  // images: [{ id, key, filename, url, img, width, height }]
-  // audios: [{ id, key, filename, url, duration }]
   assets: { images: [], audios: [], nextId: 1 },
   activeAudioEls: new Set(),
   audioCtx: null,
+  undoStack: [],
+  redoStack: [],
+  lastFocusedPill: null,
+  dragData: null,
+  draggingEntityId: null,
+  inspectedEntityId: null,
 };
 
-function firstImageKey() {
-  return state.assets.images[0]?.key || "photo";
-}
-function firstAudioKey() {
-  return state.assets.audios[0]?.key || "coin";
+function firstImageKey() { return state.assets.images[0]?.key || "photo"; }
+function firstAudioKey() { return state.assets.audios[0]?.key || "coin"; }
+function firstVarName() {
+  const sp = state.project?.sprites[state.selectedSprite];
+  return sp?.vars[0]?.name || state.project?.globals[0]?.name || "score";
 }
 
 function findImageAsset(name) {
@@ -1827,28 +1994,18 @@ function findImageAsset(name) {
   const low = String(name).toLowerCase();
   return state.assets.images.find(a => a.key === name || a.filename === name || a.key.toLowerCase() === low || a.filename.toLowerCase() === low) || null;
 }
-
 function findAudioAsset(name) {
   if (!name) return null;
   const low = String(name).toLowerCase();
   return state.assets.audios.find(a => a.key === name || a.filename === name || a.key.toLowerCase() === low || a.filename.toLowerCase() === low) || null;
 }
 
-const BUILTIN_SFX = [
-  { key: "hit",   label: "撞擊 hit" },
-  { key: "coin",  label: "得分 coin" },
-  { key: "jump",  label: "跳躍 jump" },
-  { key: "click", label: "按鍵 click" },
-];
-
 function ensureAudioCtx() {
   if (!state.audioCtx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) state.audioCtx = new AC();
   }
-  if (state.audioCtx && state.audioCtx.state === "suspended") {
-    state.audioCtx.resume().catch(() => {});
-  }
+  if (state.audioCtx && state.audioCtx.state === "suspended") state.audioCtx.resume().catch(() => {});
   return state.audioCtx;
 }
 
@@ -1858,8 +2015,7 @@ function playSynthSfx(name) {
   const now = ac.currentTime;
   const osc = ac.createOscillator();
   const gain = ac.createGain();
-  osc.connect(gain);
-  gain.connect(ac.destination);
+  osc.connect(gain); gain.connect(ac.destination);
 
   if (name === "hit") {
     osc.type = "triangle";
@@ -1867,8 +2023,7 @@ function playSynthSfx(name) {
     osc.frequency.exponentialRampToValueAtTime(95, now + 0.09);
     gain.gain.setValueAtTime(0.18, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-    osc.start(now); osc.stop(now + 0.1);
-    return true;
+    osc.start(now); osc.stop(now + 0.1); return true;
   }
   if (name === "coin") {
     osc.type = "sine";
@@ -1876,26 +2031,57 @@ function playSynthSfx(name) {
     osc.frequency.setValueAtTime(1320, now + 0.06);
     gain.gain.setValueAtTime(0.14, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-    osc.start(now); osc.stop(now + 0.22);
-    return true;
+    osc.start(now); osc.stop(now + 0.22); return true;
   }
   if (name === "jump") {
     osc.type = "square";
     osc.frequency.setValueAtTime(220, now);
     osc.frequency.exponentialRampToValueAtTime(560, now + 0.14);
-    gain.gain.setValueAtTime(0.1, now);
+    gain.gain.setValueAtTime(0.09, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-    osc.start(now); osc.stop(now + 0.15);
-    return true;
+    osc.start(now); osc.stop(now + 0.15); return true;
+  }
+  if (name === "laser") {
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(920, now);
+    osc.frequency.exponentialRampToValueAtTime(180, now + 0.11);
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+    osc.start(now); osc.stop(now + 0.12); return true;
+  }
+  if (name === "explode") {
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(140, now);
+    osc.frequency.exponentialRampToValueAtTime(36, now + 0.28);
+    gain.gain.setValueAtTime(0.2, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    osc.start(now); osc.stop(now + 0.3); return true;
+  }
+  if (name === "powerup") {
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(440, now);
+    osc.frequency.setValueAtTime(554, now + 0.06);
+    osc.frequency.setValueAtTime(659, now + 0.12);
+    osc.frequency.setValueAtTime(880, now + 0.18);
+    gain.gain.setValueAtTime(0.14, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.3);
+    osc.start(now); osc.stop(now + 0.3); return true;
+  }
+  if (name === "chime") {
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(660, now);
+    osc.frequency.setValueAtTime(990, now + 0.08);
+    gain.gain.setValueAtTime(0.11, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+    osc.start(now); osc.stop(now + 0.35); return true;
   }
   if (name === "click") {
     osc.type = "sine";
     osc.frequency.setValueAtTime(640, now);
     osc.frequency.exponentialRampToValueAtTime(320, now + 0.04);
-    gain.gain.setValueAtTime(0.12, now);
+    gain.gain.setValueAtTime(0.11, now);
     gain.gain.exponentialRampToValueAtTime(0.001, now + 0.045);
-    osc.start(now); osc.stop(now + 0.045);
-    return true;
+    osc.start(now); osc.stop(now + 0.045); return true;
   }
   osc.disconnect();
   return false;
@@ -1931,12 +2117,56 @@ const $ = (id) => document.getElementById(id);
 const canvas = $("stage");
 const ctx = canvas.getContext("2d");
 
+// Undo / Redo + Local Autosave
+function snapshotProject() {
+  return JSON.stringify(state.project);
+}
+function pushHistory() {
+  if (!state.project) return;
+  const snap = snapshotProject();
+  if (state.undoStack[state.undoStack.length - 1] !== snap) {
+    state.undoStack.push(snap);
+    if (state.undoStack.length > 40) state.undoStack.shift();
+  }
+  state.redoStack.length = 0;
+  updateUndoButtons();
+}
+function updateUndoButtons() {
+  $("btnUndo").disabled = state.undoStack.length === 0;
+  $("btnRedo").disabled = state.redoStack.length === 0;
+}
+function doUndo() {
+  if (!state.undoStack.length) return;
+  state.redoStack.push(snapshotProject());
+  state.project = JSON.parse(state.undoStack.pop());
+  updateUndoButtons();
+  renderBlockEditor();
+  compileAndRun(false);
+}
+function doRedo() {
+  if (!state.redoStack.length) return;
+  state.undoStack.push(snapshotProject());
+  state.project = JSON.parse(state.redoStack.pop());
+  updateUndoButtons();
+  renderBlockEditor();
+  compileAndRun(false);
+}
+function saveAutosave() {
+  try {
+    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({
+      example: $("exampleSelect").value,
+      project: state.project,
+    }));
+    $("saveStatus").textContent = "已自動暫存";
+  } catch (_) {}
+}
+
 function logConsole(msg) {
   const el = $("consoleLog");
   const row = document.createElement("div");
   row.textContent = msg;
   el.appendChild(row);
-  while (el.children.length > 80) el.removeChild(el.firstChild);
+  while (el.children.length > 90) el.removeChild(el.firstChild);
   el.scrollTop = el.scrollHeight;
 }
 
@@ -1964,28 +2194,65 @@ function compileAndRun(resetLog = true) {
     if (resetLog) $("consoleLog").innerHTML = "";
     state.runtime = new ForgeRuntime(prog, logConsole, handleRuntimeSound);
     state.paused = false;
+    state.inspectedEntityId = null;
     $("btnPause").textContent = "⏸ 暫停";
     $("statOps").textContent = String(prog.opCount);
     $("bytecodeSummary").textContent = `${prog.opCount} ops · ${prog.sprites.length} sprites`;
     $("bytecodeView").textContent = disasmProgram(prog);
     $("jsonView").textContent = JSON.stringify(state.project, null, 2);
     $("scriptEditor").value = printProject(state.project);
+    saveAutosave();
     renderGlobalsBar();
+    renderInspectorBar();
+    drawStage();
   } catch (err) {
     showError(String(err.message || err));
   }
 }
 
-function loadSource(src) {
+function loadSource(src, clearHistory = true) {
   try {
-    state.project = parseProject(src);
+    state.project = src.trimStart().startsWith("{") ? JSON.parse(src) : parseProject(src);
     state.selectedSprite = Math.min(state.selectedSprite, Math.max(0, state.project.sprites.length - 1));
-    state.selectedScript = 0;
+    state.target = { kind: "script", index: 0, path: [] };
+    if (clearHistory) { state.undoStack = []; state.redoStack = []; updateUndoButtons(); }
     renderBlockEditor();
     compileAndRun(true);
   } catch (err) {
     showError(String(err.message || err));
   }
+}
+
+// Resolve a statement list from a target descriptor { kind, index, path }
+function getStmtListByTarget(sp, t) {
+  if (!sp) return null;
+  let list = t.kind === "proc" ? sp.procs[t.index]?.body : sp.scripts[t.index]?.body;
+  if (!list) return null;
+  for (const [idx, branch] of t.path) {
+    const s = list[idx];
+    if (!s || typeof s !== "object") return null;
+    if (branch === "then" && "If" in s) list = s.If[1];
+    else if (branch === "else" && "If" in s) list = s.If[2];
+    else if (branch === "body" && "Repeat" in s) list = s.Repeat[1];
+    else if (branch === "body" && "Forever" in s) list = s.Forever;
+    else if (branch === "body" && "While" in s) list = s.While[1];
+    else return null;
+  }
+  return list;
+}
+
+function targetKey(t) {
+  return `${t.kind}:${t.index}:${t.path.map(p => p.join(".")).join("/")}`;
+}
+
+function describeTarget(sp, t) {
+  if (!sp) return "";
+  const root = t.kind === "proc"
+    ? (sp.procs[t.index] ? `fn ${sp.procs[t.index].name}` : "")
+    : (sp.scripts[t.index] ? `when ${printEvent(sp.scripts[t.index].event)}` : "");
+  if (!root) return sp.name;
+  const suffix = t.path.length ? " ▸ " + t.path.map(([, b]) => b).join(" ▸ ") : "";
+  return `${sp.name} / ${root}${suffix}`;
 }
 
 function stmtCategory(s) {
@@ -1996,7 +2263,8 @@ function stmtCategory(s) {
     const n = s.Call[0];
     if (["goto","move","forward","set_x","set_y","turn","set_angle","set_velocity","bounce_on_edge","camera_goto","camera_follow"].includes(n)) return "motion";
     if (["say","choice","show_portrait","hide_portrait","load_scene","save"].includes(n)) return "novel";
-    if (["play_sound","stop_sounds"].includes(n)) return "fn";
+    if (["play_sound","stop_sounds"].includes(n)) return "audio";
+    if (["push","pop","put","insert","remove"].includes(n)) return "var";
     if (["clone","delete_clone","stop_all"].includes(n)) return "ctrl";
     return "looks";
   }
@@ -2008,11 +2276,15 @@ function makeExprPill(exprObj, onChange) {
   inp.type = "text";
   inp.className = "bf-pill";
   inp.value = printExpr(exprObj);
-  inp.style.width = Math.max(46, Math.min(220, inp.value.length * 8 + 16)) + "px";
+  inp.style.width = Math.max(46, Math.min(230, inp.value.length * 8 + 16)) + "px";
+  inp.addEventListener("focus", () => { state.lastFocusedPill = { inp, onChange }; });
+  inp.addEventListener("click", (e) => e.stopPropagation());
   inp.addEventListener("change", () => {
     try {
       const parsed = parseSingleExpr(inp.value);
+      pushHistory();
       onChange(parsed);
+      inp.style.width = Math.max(46, Math.min(230, inp.value.length * 8 + 16)) + "px";
       compileAndRun(false);
     } catch (e) {
       showError("積木輸入語法錯誤：" + e.message);
@@ -2021,11 +2293,92 @@ function makeExprPill(exprObj, onChange) {
   return inp;
 }
 
-function renderStmtList(list, container, depth = 0) {
+function insertReporterExpr(exprText) {
+  if (state.lastFocusedPill && document.body.contains(state.lastFocusedPill.inp)) {
+    const { inp, onChange } = state.lastFocusedPill;
+    inp.value = exprText;
+    try {
+      const parsed = parseSingleExpr(exprText);
+      pushHistory();
+      onChange(parsed);
+      inp.style.width = Math.max(46, Math.min(230, exprText.length * 8 + 16)) + "px";
+      compileAndRun(false);
+      logConsole(`[運算積木] 已填入表達式 ${exprText}`);
+      return;
+    } catch (_) {}
+  }
+  // Fallback: insert a `print(expr)` so clicking a reporter always does something visible
+  try {
+    const parsed = parseSingleExpr(exprText);
+    insertStmtIntoTarget({ Call: ["print", [parsed]] });
+    logConsole(`[運算積木] 未選取輸入框，已自動加入 print(${exprText})（先點選任一輸入格再點運算積木即可直接填入）`);
+  } catch (_) {}
+}
+
+function insertStmtIntoTarget(stmtObj, explicitTarget = null) {
+  const sp = state.project?.sprites[state.selectedSprite];
+  if (!sp) return;
+  pushHistory();
+  if (!sp.scripts.length && !sp.procs.length) {
+    sp.scripts.push({ event: "Start", body: [] });
+    state.target = { kind: "script", index: 0, path: [] };
+  }
+  const t = explicitTarget || state.target;
+  let list = getStmtListByTarget(sp, t);
+  if (!list) {
+    state.target = { kind: "script", index: 0, path: [] };
+    list = sp.scripts[0]?.body;
+  }
+  if (list) list.push(stmtObj);
+  renderBlockEditor();
+  compileAndRun(false);
+}
+
+function renderStmtList(list, container, targetDesc, depth = 0) {
+  const isTarget = targetKey(targetDesc) === targetKey(state.target);
+  container.dataset.target = String(isTarget);
+  container.addEventListener("click", (ev) => {
+    ev.stopPropagation();
+    state.target = { kind: targetDesc.kind, index: targetDesc.index, path: targetDesc.path.map(p => [...p]) };
+    renderBlockEditor();
+  });
+
+  // Drag-and-drop dropzone on every statement list (supports palette drop + block move)
+  container.addEventListener("dragover", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    container.classList.add("bf-drop-active");
+  });
+  container.addEventListener("dragleave", (ev) => {
+    ev.stopPropagation();
+    container.classList.remove("bf-drop-active");
+  });
+  container.addEventListener("drop", (ev) => {
+    ev.preventDefault();
+    ev.stopPropagation();
+    container.classList.remove("bf-drop-active");
+    const d = state.dragData;
+    state.dragData = null;
+    if (!d) return;
+    if (d.type === "palette") {
+      insertStmtIntoTarget(d.item.make(), targetDesc);
+    } else if (d.type === "move") {
+      // Prevent dropping a parent block into its own descendant
+      if (d.srcList === list) return;
+      const moved = d.srcList[d.srcIdx];
+      if (!moved || containsListRef(moved, list)) return;
+      pushHistory();
+      d.srcList.splice(d.srcIdx, 1);
+      list.push(moved);
+      renderBlockEditor();
+      compileAndRun(false);
+    }
+  });
+
   if (!list.length) {
     const empty = document.createElement("div");
-    empty.className = "text-xs text-[var(--muted-foreground)] italic py-1";
-    empty.textContent = "（空區塊）";
+    empty.className = "text-xs text-[var(--muted-foreground)] italic py-1.5 px-1 cursor-pointer";
+    empty.textContent = isTarget ? "● 目標區塊（點擊上方積木或拖拉至此加入）" : "（空區塊 — 點擊選為插入目標）";
     container.appendChild(empty);
     return;
   }
@@ -2033,11 +2386,22 @@ function renderStmtList(list, container, depth = 0) {
   list.forEach((s, idx) => {
     const cat = stmtCategory(s);
     const card = document.createElement("div");
+    card.draggable = true;
     card.className = `bf-block bf-cat-${cat} border border-[var(--border)] px-2.5 py-1.5 space-y-1.5 text-xs`;
+
+    card.addEventListener("dragstart", (ev) => {
+      ev.stopPropagation();
+      state.dragData = { type: "move", srcList: list, srcIdx: idx };
+      card.classList.add("bf-dragging");
+      ev.dataTransfer.effectAllowed = "move";
+    });
+    card.addEventListener("dragend", () => {
+      card.classList.remove("bf-dragging");
+      state.dragData = null;
+    });
 
     const row = document.createElement("div");
     row.className = "flex flex-wrap items-center justify-between gap-1.5";
-
     const left = document.createElement("div");
     left.className = "flex flex-wrap items-center gap-1.5 min-w-0";
 
@@ -2052,17 +2416,29 @@ function renderStmtList(list, container, depth = 0) {
       addText("停止此腳本 (stop)", true);
     } else if ("Local" in s) {
       addText("區域變數", true);
-      addText(s.Local[0]);
+      const vn = document.createElement("input");
+      vn.className = "bf-pill w-20"; vn.value = s.Local[0];
+      vn.onclick = e => e.stopPropagation();
+      vn.onchange = () => { if (/^[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*$/.test(vn.value)) { pushHistory(); s.Local[0] = vn.value; compileAndRun(false); } else vn.value = s.Local[0]; };
+      left.appendChild(vn);
       addText("=");
       left.appendChild(makeExprPill(s.Local[1], v => s.Local[1] = v));
     } else if ("Set" in s) {
       addText("設定", true);
-      addText(s.Set[0]);
+      const vn = document.createElement("input");
+      vn.className = "bf-pill w-20"; vn.value = s.Set[0];
+      vn.onclick = e => e.stopPropagation();
+      vn.onchange = () => { if (vn.value.trim()) { pushHistory(); s.Set[0] = vn.value.trim(); compileAndRun(false); } else vn.value = s.Set[0]; };
+      left.appendChild(vn);
       addText("=");
       left.appendChild(makeExprPill(s.Set[1], v => s.Set[1] = v));
     } else if ("Change" in s) {
       addText("增減", true);
-      addText(s.Change[0]);
+      const vn = document.createElement("input");
+      vn.className = "bf-pill w-20"; vn.value = s.Change[0];
+      vn.onclick = e => e.stopPropagation();
+      vn.onchange = () => { if (vn.value.trim()) { pushHistory(); s.Change[0] = vn.value.trim(); compileAndRun(false); } else vn.value = s.Change[0]; };
+      left.appendChild(vn);
       addText("+=");
       left.appendChild(makeExprPill(s.Change[1], v => s.Change[1] = v));
     } else if ("Wait" in s) {
@@ -2102,40 +2478,42 @@ function renderStmtList(list, container, depth = 0) {
     actions.className = "flex items-center gap-1 shrink-0";
     const mkBtn = (txt, title, fn) => {
       const b = document.createElement("button");
-      b.textContent = txt;
-      b.title = title;
+      b.textContent = txt; b.title = title;
       b.className = "px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] text-xs hover:bg-[var(--sidebar)] cursor-pointer";
-      b.onclick = (ev) => { ev.stopPropagation(); fn(); renderBlockEditor(); compileAndRun(false); };
+      b.onclick = (ev) => { ev.stopPropagation(); pushHistory(); fn(); renderBlockEditor(); compileAndRun(false); };
       return b;
     };
+    if (typeof s === "object" && "If" in s && !s.If[2].length) {
+      actions.appendChild(mkBtn("+else", "新增否則分支", () => { s.If[2].push({ Call: ["print", [{ Str: "else" }]] }); }));
+    }
     if (idx > 0) actions.appendChild(mkBtn("↑", "上移", () => { [list[idx - 1], list[idx]] = [list[idx], list[idx - 1]]; }));
     if (idx < list.length - 1) actions.appendChild(mkBtn("↓", "下移", () => { [list[idx], list[idx + 1]] = [list[idx + 1], list[idx]]; }));
+    actions.appendChild(mkBtn("⧉", "複製積木", () => { list.splice(idx + 1, 0, JSON.parse(JSON.stringify(s))); }));
     actions.appendChild(mkBtn("×", "刪除積木", () => { list.splice(idx, 1); }));
 
-    row.appendChild(left);
-    row.appendChild(actions);
+    row.append(left, actions);
     card.appendChild(row);
 
-    // Nested C-block bodies
+    const childPath = (branch) => ({ kind: targetDesc.kind, index: targetDesc.index, path: [...targetDesc.path, [idx, branch]] });
     if (typeof s === "object" && "Repeat" in s) {
       const bodyEl = document.createElement("div");
-      bodyEl.className = "bf-c-body space-y-1.5 pt-1";
-      renderStmtList(s.Repeat[1], bodyEl, depth + 1);
+      bodyEl.className = "bf-c-body space-y-1.5 pt-1 pb-0.5";
+      renderStmtList(s.Repeat[1], bodyEl, childPath("body"), depth + 1);
       card.appendChild(bodyEl);
     } else if (typeof s === "object" && "Forever" in s) {
       const bodyEl = document.createElement("div");
-      bodyEl.className = "bf-c-body space-y-1.5 pt-1";
-      renderStmtList(s.Forever, bodyEl, depth + 1);
+      bodyEl.className = "bf-c-body space-y-1.5 pt-1 pb-0.5";
+      renderStmtList(s.Forever, bodyEl, childPath("body"), depth + 1);
       card.appendChild(bodyEl);
     } else if (typeof s === "object" && "While" in s) {
       const bodyEl = document.createElement("div");
-      bodyEl.className = "bf-c-body space-y-1.5 pt-1";
-      renderStmtList(s.While[1], bodyEl, depth + 1);
+      bodyEl.className = "bf-c-body space-y-1.5 pt-1 pb-0.5";
+      renderStmtList(s.While[1], bodyEl, childPath("body"), depth + 1);
       card.appendChild(bodyEl);
     } else if (typeof s === "object" && "If" in s) {
       const bodyEl = document.createElement("div");
-      bodyEl.className = "bf-c-body space-y-1.5 pt-1";
-      renderStmtList(s.If[1], bodyEl, depth + 1);
+      bodyEl.className = "bf-c-body space-y-1.5 pt-1 pb-0.5";
+      renderStmtList(s.If[1], bodyEl, childPath("then"), depth + 1);
       card.appendChild(bodyEl);
       if (s.If[2].length > 0) {
         const elseLbl = document.createElement("div");
@@ -2143,14 +2521,81 @@ function renderStmtList(list, container, depth = 0) {
         elseLbl.textContent = "否則 (else)";
         card.appendChild(elseLbl);
         const elseEl = document.createElement("div");
-        elseEl.className = "bf-c-body space-y-1.5 pt-1";
-        renderStmtList(s.If[2], elseEl, depth + 1);
+        elseEl.className = "bf-c-body space-y-1.5 pt-1 pb-0.5";
+        renderStmtList(s.If[2], elseEl, childPath("else"), depth + 1);
         card.appendChild(elseEl);
       }
     }
 
     container.appendChild(card);
   });
+}
+
+function containsListRef(stmt, needle) {
+  if (!stmt || typeof stmt !== "object") return false;
+  const check = (arr) => arr === needle || arr.some(s => containsListRef(s, needle));
+  if ("If" in stmt) return check(stmt.If[1]) || check(stmt.If[2]);
+  if ("Repeat" in stmt) return check(stmt.Repeat[1]);
+  if ("Forever" in stmt) return check(stmt.Forever);
+  if ("While" in stmt) return check(stmt.While[1]);
+  return false;
+}
+
+function renderPalette() {
+  const catEl = $("paletteCategories");
+  catEl.innerHTML = "";
+  for (const c of CATEGORIES) {
+    const b = document.createElement("button");
+    b.className = "cat-btn px-2 py-0.5 rounded-md border border-[var(--border)] bg-[var(--background)] text-xs cursor-pointer";
+    b.dataset.active = String(c.id === state.activeCat);
+    b.textContent = c.label;
+    b.onclick = () => { state.activeCat = c.id; renderPalette(); };
+    catEl.appendChild(b);
+  }
+
+  const palEl = $("blockPalette");
+  palEl.innerHTML = "";
+  const q = state.paletteQuery.trim().toLowerCase();
+  const filtered = PALETTE_ITEMS.filter(item => {
+    if (state.activeCat !== "all" && item.cat !== state.activeCat) return false;
+    if (!q) return true;
+    return item.label.toLowerCase().includes(q) || item.kw.toLowerCase().includes(q);
+  });
+
+  if (!filtered.length) {
+    palEl.innerHTML = `<span class="text-xs text-[var(--muted-foreground)] py-1">找不到符合「${q}」的積木</span>`;
+    return;
+  }
+
+  for (const item of filtered) {
+    const b = document.createElement("button");
+    b.className = `bf-block bf-cat-${item.cat} border border-[var(--border)] px-2 py-1 text-xs font-medium cursor-pointer`;
+    b.textContent = (item.kind === "expr" ? "⬡ " : "+ ") + item.label;
+    if (item.kind === "stmt") {
+      b.draggable = true;
+      b.addEventListener("dragstart", (ev) => {
+        state.dragData = { type: "palette", item };
+        ev.dataTransfer.effectAllowed = "copy";
+      });
+      b.addEventListener("dragend", () => { state.dragData = null; });
+    }
+    b.onclick = () => {
+      const sp = state.project?.sprites[state.selectedSprite];
+      if (!sp) return;
+      if (item.kind === "hat") {
+        pushHistory();
+        sp.scripts.push(item.make());
+        state.target = { kind: "script", index: sp.scripts.length - 1, path: [] };
+        renderBlockEditor();
+        compileAndRun(false);
+      } else if (item.kind === "expr") {
+        insertReporterExpr(item.expr);
+      } else {
+        insertStmtIntoTarget(item.make());
+      }
+    };
+    palEl.appendChild(b);
+  }
 }
 
 function renderBlockEditor() {
@@ -2167,78 +2612,131 @@ function renderBlockEditor() {
       (active ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]"
               : "bg-[var(--background)] text-[var(--foreground)] border-[var(--border)] hover:bg-[var(--sidebar)]");
     b.textContent = sp.name;
-    b.onclick = () => { state.selectedSprite = idx; state.selectedScript = 0; renderBlockEditor(); };
+    b.onclick = () => {
+      state.selectedSprite = idx;
+      state.target = { kind: "script", index: 0, path: [] };
+      renderBlockEditor();
+    };
     stEl.appendChild(b);
   });
 
   const sp = proj.sprites[state.selectedSprite];
   if (!sp) return;
-  if (state.selectedScript >= sp.scripts.length) state.selectedScript = Math.max(0, sp.scripts.length - 1);
-
-  $("targetScriptLabel").textContent = sp.scripts[state.selectedScript]
-    ? `${sp.name} / when ${printEvent(sp.scripts[state.selectedScript].event)}`
-    : `${sp.name} (無腳本)`;
-
-  // Palette
-  const palEl = $("blockPalette");
-  palEl.innerHTML = "";
-  for (const item of PALETTE_BLOCKS) {
-    const b = document.createElement("button");
-    b.className = `bf-block bf-cat-${item.cat} border border-[var(--border)] px-2 py-1 text-xs font-medium cursor-pointer`;
-    b.textContent = "+ " + item.label;
-    b.onclick = () => {
-      if (!sp.scripts.length) sp.scripts.push({ event: "Start", body: [] });
-      sp.scripts[state.selectedScript].body.push(item.make());
-      renderBlockEditor();
-      compileAndRun(false);
-    };
-    palEl.appendChild(b);
+  if (!getStmtListByTarget(sp, state.target)) {
+    state.target = sp.scripts.length
+      ? { kind: "script", index: 0, path: [] }
+      : sp.procs.length ? { kind: "proc", index: 0, path: [] } : { kind: "script", index: 0, path: [] };
   }
+  $("targetContainerLabel").textContent = "目標：" + describeTarget(sp, state.target);
+  renderPalette();
 
-  // Vars section
+  // Globals + Sprite Vars
   const vsEl = $("varsSection");
   vsEl.innerHTML = "";
   if (proj.globals.length || sp.vars.length) {
     const wrap = document.createElement("div");
     wrap.className = "flex flex-wrap gap-1.5 text-xs";
-    for (const g of proj.globals) {
+    proj.globals.forEach((g, gi) => {
       const chip = document.createElement("span");
       chip.className = "bf-block bf-cat-var border border-[var(--border)] px-2 py-1 flex items-center gap-1";
       chip.innerHTML = `<span class="font-semibold">global ${g.name}</span> =`;
       chip.appendChild(makeExprPill(g.init, v => g.init = v));
+      const del = document.createElement("button");
+      del.textContent = "×"; del.title = "刪除全域變數";
+      del.className = "ml-0.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer";
+      del.onclick = () => { pushHistory(); proj.globals.splice(gi, 1); renderBlockEditor(); compileAndRun(false); };
+      chip.appendChild(del);
       wrap.appendChild(chip);
-    }
-    for (const v of sp.vars) {
+    });
+    sp.vars.forEach((v, vi) => {
       const chip = document.createElement("span");
       chip.className = "bf-block bf-cat-var border border-[var(--border)] px-2 py-1 flex items-center gap-1";
       chip.innerHTML = `<span class="font-semibold">var ${v.name}</span> =`;
       chip.appendChild(makeExprPill(v.init, nv => v.init = nv));
+      const del = document.createElement("button");
+      del.textContent = "×"; del.title = "刪除角色變數";
+      del.className = "ml-0.5 text-[var(--muted-foreground)] hover:text-[var(--foreground)] cursor-pointer";
+      del.onclick = () => { pushHistory(); sp.vars.splice(vi, 1); renderBlockEditor(); compileAndRun(false); };
+      chip.appendChild(del);
       wrap.appendChild(chip);
-    }
+    });
     vsEl.appendChild(wrap);
   }
 
-  // Scripts
+  // Procs + Scripts
   const canvasEl = $("blocksCanvas");
   canvasEl.innerHTML = "";
-  sp.scripts.forEach((sc, si) => {
-    const isSel = si === state.selectedScript;
+
+  sp.procs.forEach((proc, pi) => {
+    const td = { kind: "proc", index: pi, path: [] };
+    const isSel = targetKey(td) === targetKey(state.target);
     const box = document.createElement("div");
     box.className = "rounded-lg border p-2.5 space-y-2 " +
       (isSel ? "border-[var(--primary)] bg-[var(--content)]" : "border-[var(--border)] bg-[var(--background)]");
-    box.onclick = () => {
-      if (state.selectedScript !== si) { state.selectedScript = si; renderBlockEditor(); }
-    };
+    const hat = document.createElement("div");
+    hat.className = "bf-block bf-cat-audio border border-[var(--border)] px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs";
+    hat.innerHTML = `<span class="font-semibold">ƒ 函式 ${proc.name}(${proc.params.join(", ")})</span>`;
+    const del = document.createElement("button");
+    del.textContent = "×"; del.title = "刪除函式";
+    del.className = "px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] cursor-pointer";
+    del.onclick = (e) => { e.stopPropagation(); pushHistory(); sp.procs.splice(pi, 1); renderBlockEditor(); compileAndRun(false); };
+    hat.appendChild(del);
+    box.appendChild(hat);
+    const bodyEl = document.createElement("div");
+    bodyEl.className = "space-y-1.5 pl-2";
+    renderStmtList(proc.body, bodyEl, td, 0);
+    box.appendChild(bodyEl);
+    canvasEl.appendChild(box);
+  });
+
+  sp.scripts.forEach((sc, si) => {
+    const td = { kind: "script", index: si, path: [] };
+    const isSel = targetKey(td) === targetKey(state.target);
+    const box = document.createElement("div");
+    box.className = "rounded-lg border p-2.5 space-y-2 " +
+      (isSel ? "border-[var(--primary)] bg-[var(--content)]" : "border-[var(--border)] bg-[var(--background)]");
 
     const hat = document.createElement("div");
-    hat.className = "bf-block bf-cat-event border border-[var(--border)] px-2.5 py-1.5 flex items-center justify-between gap-2 text-xs";
-    hat.innerHTML = `<span class="font-semibold">⚡ 當 ${printEvent(sc.event)} (when ${printEvent(sc.event)})</span>` +
-      `<span class="text-[var(--muted-foreground)]">${isSel ? "● 目標腳本" : "點擊選取"}</span>`;
+    hat.className = "bf-block bf-cat-event border border-[var(--border)] px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-xs cursor-pointer";
+    hat.onclick = () => { state.target = td; renderBlockEditor(); };
+
+    const hatLeft = document.createElement("div");
+    hatLeft.className = "flex flex-wrap items-center gap-1.5 font-semibold";
+    if (typeof sc.event === "object" && ("Key" in sc.event || "Message" in sc.event)) {
+      const isKey = "Key" in sc.event;
+      const lbl = document.createElement("span");
+      lbl.textContent = isKey ? "⚡ 當按鍵" : "⚡ 當收到廣播";
+      const inp = document.createElement("input");
+      inp.className = "bf-pill w-24";
+      inp.value = isKey ? sc.event.Key : sc.event.Message;
+      inp.onclick = e => e.stopPropagation();
+      inp.onchange = () => {
+        pushHistory();
+        if (isKey) sc.event.Key = inp.value; else sc.event.Message = inp.value;
+        compileAndRun(false);
+      };
+      hatLeft.append(lbl, inp);
+    } else {
+      hatLeft.textContent = `⚡ 當 ${printEvent(sc.event)} (when ${printEvent(sc.event)})`;
+    }
+
+    const hatRight = document.createElement("div");
+    hatRight.className = "flex items-center gap-1.5";
+    const status = document.createElement("span");
+    status.className = "text-[var(--muted-foreground)]";
+    status.textContent = isSel ? "● 目標" : "選取";
+    const del = document.createElement("button");
+    del.textContent = "×"; del.title = "刪除整個事件腳本";
+    del.className = "px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] cursor-pointer";
+    del.onclick = (e) => { e.stopPropagation(); pushHistory(); sp.scripts.splice(si, 1); renderBlockEditor(); compileAndRun(false); };
+    hatRight.append(status, del);
+
+    hat.append(hatLeft, hatRight);
     box.appendChild(hat);
 
     const bodyEl = document.createElement("div");
     bodyEl.className = "space-y-1.5 pl-2";
-    renderStmtList(sc.body, bodyEl, 0);
+    renderStmtList(sc.body, bodyEl, td, 0);
     box.appendChild(bodyEl);
     canvasEl.appendChild(box);
   });
@@ -2257,8 +2755,27 @@ function renderGlobalsBar() {
   });
 }
 
+function renderInspectorBar() {
+  const bar = $("inspectorBar");
+  const rt = state.runtime;
+  if (!rt) return;
+  const id = state.inspectedEntityId !== null && rt.entities[state.inspectedEntityId]
+    ? state.inspectedEntityId
+    : state.selectedSprite;
+  const e = rt.entities[id];
+  if (!e) {
+    bar.textContent = "無可檢視實體";
+    return;
+  }
+  const spName = rt.sprites[e.sprite]?.name || `#${id}`;
+  bar.innerHTML =
+    `<span>檢視 <strong class="text-[var(--foreground)]">${spName}</strong> (#${id})</span>` +
+    `<span>pos=(${Math.round(e.x)}, ${Math.round(e.y)})  size=${Math.round(e.w)}×${Math.round(e.h)}  ang=${Math.round(e.angle)}°  layer=${e.layer}` +
+    (e.costume ? `  img="${e.costume}"` : "") + `</span>`;
+}
+
 // ============================================================================
-// 5. CANVAS RENDERER (Entities + Photos + Visual Novel UI + Live Theme Sync)
+// 5. CANVAS RENDERER (Entities + Photos + VN Typewriter + Selection Overlay)
 // ============================================================================
 function drawStage() {
   const rt = state.runtime;
@@ -2273,7 +2790,7 @@ function drawStage() {
   const toScreenY = (wy) => 270 - (wy - cy);
 
   // 1. Entities sorted back-to-front
-  for (const [, e] of rt.drawOrder()) {
+  for (const [id, e] of rt.drawOrder()) {
     const sx = toScreenX(e.x);
     const sy = toScreenY(e.y);
     const imgAsset = e.costume ? findImageAsset(e.costume) : null;
@@ -2300,6 +2817,14 @@ function drawStage() {
         ctx.fill();
       }
     }
+    // Selection outline when paused & inspecting
+    if (state.paused && state.inspectedEntityId === id) {
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.strokeRect(-e.w / 2 - 3, -e.h / 2 - 3, e.w + 6, e.h + 6);
+    }
     ctx.restore();
 
     if (e.text) {
@@ -2312,7 +2837,7 @@ function drawStage() {
     }
   }
 
-  // 2. Visual Novel Portraits (uses imported photo if matched!)
+  // 2. Visual Novel Portraits
   for (const [name, pos] of rt.novel.portraits) {
     const px = pos === "left" ? 240 : pos === "right" ? 720 : 480;
     const py = 235;
@@ -2334,8 +2859,7 @@ function drawStage() {
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.roundRect(px - 88, py - 128, 176, 256, 16);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fill(); ctx.stroke();
 
       ctx.fillStyle = "rgba(220, 232, 255, 0.22)";
       ctx.beginPath(); ctx.arc(px, py - 38, 36, 0, Math.PI * 2); ctx.fill();
@@ -2349,17 +2873,20 @@ function drawStage() {
     ctx.restore();
   }
 
-  // 3. Visual Novel Dialogue Box
+  // 3. Visual Novel Dialogue Box (with smooth typewriter reveal)
   if (rt.novel.dialog) {
     const d = rt.novel.dialog;
+    const chars = [...d.text];
+    const shown = chars.slice(0, Math.floor(rt.novel.dialogShownChars)).join("");
+    const doneTyping = rt.novel.dialogShownChars >= chars.length;
+
     ctx.save();
     ctx.fillStyle = "rgba(14, 17, 26, 0.92)";
     ctx.strokeStyle = "rgba(140, 165, 220, 0.45)";
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.roundRect(36, 378, 888, 134, 14);
-    ctx.fill();
-    ctx.stroke();
+    ctx.fill(); ctx.stroke();
 
     if (d.speaker) {
       ctx.fillStyle = "#60a5fa";
@@ -2368,12 +2895,12 @@ function drawStage() {
     }
     ctx.fillStyle = "#f1f5f9";
     ctx.font = "500 19px system-ui, -apple-system, sans-serif";
-    wrapCanvasText(ctx, d.text, 62, d.speaker ? 444 : 422, 836, 28);
+    wrapCanvasText(ctx, shown, 62, d.speaker ? 444 : 422, 836, 28);
 
-    ctx.fillStyle = "rgba(180, 195, 220, 0.75)";
+    ctx.fillStyle = "rgba(180, 195, 220, 0.78)";
     ctx.font = "500 13px system-ui, -apple-system, sans-serif";
     ctx.textAlign = "right";
-    ctx.fillText("點擊舞台或按 Space 繼續 ▸", 904, 496);
+    ctx.fillText(doneTyping ? "點擊舞台或按 Space 繼續 ▸" : "點擊快速顯示全文…", 904, 496);
     ctx.restore();
   }
 
@@ -2387,8 +2914,7 @@ function drawStage() {
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.roundRect(250, sy - 22, 460, 44, 10);
-      ctx.fill();
-      ctx.stroke();
+      ctx.fill(); ctx.stroke();
 
       ctx.fillStyle = "#f8fafc";
       ctx.font = "600 17px system-ui, -apple-system, sans-serif";
@@ -2405,11 +2931,8 @@ function wrapCanvasText(ctx, text, x, y, maxW, lineH) {
     const test = line + ch;
     if (ctx.measureText(test).width > maxW && line) {
       ctx.fillText(line, x, y);
-      line = ch;
-      y += lineH;
-    } else {
-      line = test;
-    }
+      line = ch; y += lineH;
+    } else line = test;
   }
   if (line) ctx.fillText(line, x, y);
 }
@@ -2424,74 +2947,48 @@ function baseKeyFromFile(filename, existing) {
   while (existing.has(`${base}_${i}`)) i++;
   return `${base}_${i}`;
 }
-
 function fmtDuration(sec) {
   if (!Number.isFinite(sec) || sec <= 0) return "--:--";
-  const m = Math.floor(sec / 60);
-  const s = Math.floor(sec % 60);
-  return `${m}:${String(s).padStart(2, "0")}`;
+  return `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
 }
 
 function importFiles(fileList) {
   if (!fileList || !fileList.length) return;
   const imgKeys = new Set(state.assets.images.map(a => a.key));
   const audKeys = new Set(state.assets.audios.map(a => a.key));
-
   for (const file of Array.from(fileList)) {
     const isImg = file.type.startsWith("image/") || /\.(png|jpe?g|webp|gif|bmp|svg)$/i.test(file.name);
     const isAud = file.type.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|aac|flac|webm)$/i.test(file.name);
     if (isImg) {
       const url = URL.createObjectURL(file);
-      const key = baseKeyFromFile(file.name, imgKeys);
-      imgKeys.add(key);
+      const key = baseKeyFromFile(file.name, imgKeys); imgKeys.add(key);
       const img = new Image();
       const entry = { id: state.assets.nextId++, key, filename: file.name, url, img, width: 0, height: 0 };
-      img.onload = () => {
-        entry.width = img.naturalWidth;
-        entry.height = img.naturalHeight;
-        renderAssetsPane();
-        drawStage();
-      };
+      img.onload = () => { entry.width = img.naturalWidth; entry.height = img.naturalHeight; renderAssetsPane(); drawStage(); };
       img.src = url;
       state.assets.images.push(entry);
       logConsole(`[素材] 已導入圖片「${key}」(${file.name})`);
     } else if (isAud) {
       const url = URL.createObjectURL(file);
-      const key = baseKeyFromFile(file.name, audKeys);
-      audKeys.add(key);
+      const key = baseKeyFromFile(file.name, audKeys); audKeys.add(key);
       const entry = { id: state.assets.nextId++, key, filename: file.name, url, duration: 0 };
       const probe = new Audio(url);
-      probe.addEventListener("loadedmetadata", () => {
-        entry.duration = probe.duration;
-        renderAssetsPane();
-      });
+      probe.addEventListener("loadedmetadata", () => { entry.duration = probe.duration; renderAssetsPane(); });
       state.assets.audios.push(entry);
       logConsole(`[素材] 已導入音訊「${key}」(${file.name})`);
     } else {
-      showError(`不支援的檔案格式：${file.name}（請導入圖片或音訊檔）`);
+      showError(`不支援的檔案格式：${file.name}`);
     }
   }
   renderAssetsPane();
 }
 
-function insertBlockIntoSelected(stmtObj) {
-  const sp = state.project?.sprites[state.selectedSprite];
-  if (!sp) return;
-  if (!sp.scripts.length) sp.scripts.push({ event: "Start", body: [] });
-  const sc = sp.scripts[Math.min(state.selectedScript, sp.scripts.length - 1)];
-  sc.body.push(stmtObj);
-  renderBlockEditor();
-  compileAndRun(false);
-}
-
 function applyImageAsSpriteCostume(asset) {
   const sp = state.project?.sprites[state.selectedSprite];
   if (!sp) return;
+  pushHistory();
   let startSc = sp.scripts.find(sc => sc.event === "Start");
-  if (!startSc) {
-    startSc = { event: "Start", body: [] };
-    sp.scripts.unshift(startSc);
-  }
+  if (!startSc) { startSc = { event: "Start", body: [] }; sp.scripts.unshift(startSc); }
   const existing = startSc.body.find(s => typeof s === "object" && "Call" in s && s.Call[0] === "set_costume");
   if (existing) existing.Call[1] = [{ Str: asset.key }];
   else startSc.body.push({ Call: ["set_costume", [{ Str: asset.key }]] });
@@ -2502,6 +2999,7 @@ function applyImageAsSpriteCostume(asset) {
 
 function applyImageAsBackdrop(asset) {
   if (!state.project) return;
+  pushHistory();
   let bg = state.project.sprites.find(sp => sp.name === "Backdrop");
   const body = [
     { Call: ["goto", [{ Num: 0 }, { Num: 0 }]] },
@@ -2509,89 +3007,60 @@ function applyImageAsBackdrop(asset) {
     { Call: ["set_layer", [{ Num: -100 }]] },
     { Call: ["set_costume", [{ Str: asset.key }]] },
   ];
-  if (bg) {
-    bg.scripts = [{ event: "Start", body }];
-  } else {
-    state.project.sprites.unshift({ name: "Backdrop", vars: [], procs: [], scripts: [{ event: "Start", body }] });
-    state.selectedSprite++;
-  }
+  if (bg) bg.scripts = [{ event: "Start", body }];
+  else { state.project.sprites.unshift({ name: "Backdrop", vars: [], procs: [], scripts: [{ event: "Start", body }] }); state.selectedSprite++; }
   renderBlockEditor();
   compileAndRun(false);
-  logConsole(`[素材] 已將「${asset.key}」設為舞台背景（Backdrop 角色）`);
+  logConsole(`[素材] 已將「${asset.key}」設為舞台背景`);
 }
 
 function renderAssetsPane() {
-  const imgs = state.assets.images;
-  const auds = state.assets.audios;
+  const imgs = state.assets.images, auds = state.assets.audios;
   $("assetCountBadge").textContent = `(${imgs.length + auds.length})`;
   $("imgCount").textContent = `${imgs.length} 張`;
   $("audioCount").textContent = `${auds.length} 個`;
 
-  // Images grid
   const ig = $("imageAssetsGrid");
   ig.innerHTML = "";
   if (!imgs.length) {
-    ig.innerHTML = `<div class="col-span-full text-xs text-[var(--muted-foreground)] bg-[var(--background)] border border-[var(--border)] rounded-lg p-3 text-center">尚未導入圖片。導入後可用 <code class="font-mono">set_costume("名稱")</code> 或 <code class="font-mono">show_portrait("名稱", "center")</code> 顯示在舞台上。</div>`;
+    ig.innerHTML = `<div class="col-span-full text-xs text-[var(--muted-foreground)] bg-[var(--background)] border border-[var(--border)] rounded-lg p-3 text-center">尚未導入圖片。導入後可用 <code class="font-mono">set_costume</code> 或 <code class="font-mono">show_portrait</code> 顯示。</div>`;
   } else {
     for (const a of imgs) {
       const card = document.createElement("div");
       card.className = "rounded-lg border border-[var(--border)] bg-[var(--background)] p-2 space-y-2 text-xs";
-
       const top = document.createElement("div");
       top.className = "flex items-center gap-2 min-w-0";
       const thumb = document.createElement("img");
-      thumb.src = a.url;
-      thumb.alt = a.key;
+      thumb.src = a.url; thumb.alt = a.key;
       thumb.className = "w-12 h-12 rounded object-cover border border-[var(--border)] shrink-0 bg-[var(--sidebar)]";
-
       const meta = document.createElement("div");
       meta.className = "flex-1 min-w-0 space-y-1";
       const nameInp = document.createElement("input");
-      nameInp.type = "text";
-      nameInp.value = a.key;
-      nameInp.title = "素材名稱（積木呼叫用）";
-      nameInp.className = "bf-pill w-full";
-      nameInp.onchange = () => {
-        const clean = nameInp.value.trim();
-        if (clean) { a.key = clean; drawStage(); } else nameInp.value = a.key;
-      };
+      nameInp.className = "bf-pill w-full"; nameInp.value = a.key;
+      nameInp.onchange = () => { const c = nameInp.value.trim(); if (c) { a.key = c; drawStage(); } else nameInp.value = a.key; };
       const dim = document.createElement("div");
       dim.className = "text-[var(--muted-foreground)] font-mono truncate";
       dim.textContent = a.width ? `${a.width}×${a.height} · ${a.filename}` : a.filename;
       meta.append(nameInp, dim);
-
       const del = document.createElement("button");
       del.textContent = "×";
-      del.title = "移除圖片";
       del.className = "px-1.5 py-0.5 rounded border border-[var(--border)] hover:bg-[var(--sidebar)] cursor-pointer shrink-0";
-      del.onclick = () => {
-        URL.revokeObjectURL(a.url);
-        state.assets.images = state.assets.images.filter(x => x.id !== a.id);
-        renderAssetsPane();
-        drawStage();
-      };
+      del.onclick = () => { URL.revokeObjectURL(a.url); state.assets.images = state.assets.images.filter(x => x.id !== a.id); renderAssetsPane(); drawStage(); };
       top.append(thumb, meta, del);
 
       const btns = document.createElement("div");
       btns.className = "flex flex-wrap gap-1";
-      const mkAction = (txt, fn) => {
-        const b = document.createElement("button");
-        b.className = "px-2 py-1 rounded bg-[var(--sidebar)] border border-[var(--border)] hover:opacity-85 cursor-pointer";
-        b.textContent = txt;
-        b.onclick = fn;
-        return b;
-      };
+      const mkAction = (txt, fn) => { const b = document.createElement("button"); b.className = "px-2 py-1 rounded bg-[var(--sidebar)] border border-[var(--border)] hover:opacity-85 cursor-pointer"; b.textContent = txt; b.onclick = fn; return b; };
       btns.append(
-        mkAction("設為角色造型", () => applyImageAsSpriteCostume(a)),
-        mkAction("+ 立繪積木", () => insertBlockIntoSelected({ Call: ["show_portrait", [{ Str: a.key }, { Str: "center" }]] })),
-        mkAction("設為舞台背景", () => applyImageAsBackdrop(a))
+        mkAction("設為造型", () => applyImageAsSpriteCostume(a)),
+        mkAction("+ 立繪", () => insertStmtIntoTarget({ Call: ["show_portrait", [{ Str: a.key }, { Str: "center" }]] })),
+        mkAction("設為背景", () => applyImageAsBackdrop(a))
       );
       card.append(top, btns);
       ig.appendChild(card);
     }
   }
 
-  // Audio list
   const al = $("audioAssetsList");
   al.innerHTML = "";
   if (!auds.length) {
@@ -2600,55 +3069,29 @@ function renderAssetsPane() {
     for (const a of auds) {
       const row = document.createElement("div");
       row.className = "rounded-lg border border-[var(--border)] bg-[var(--background)] px-2.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs";
-
       const left = document.createElement("div");
       left.className = "flex items-center gap-2 flex-1 min-w-0";
       const nameInp = document.createElement("input");
-      nameInp.type = "text";
-      nameInp.value = a.key;
-      nameInp.className = "bf-pill w-32 sm:w-40";
-      nameInp.onchange = () => {
-        const clean = nameInp.value.trim();
-        if (clean) a.key = clean; else nameInp.value = a.key;
-      };
+      nameInp.className = "bf-pill w-32 sm:w-40"; nameInp.value = a.key;
+      nameInp.onchange = () => { const c = nameInp.value.trim(); if (c) a.key = c; else nameInp.value = a.key; };
       const info = document.createElement("span");
       info.className = "text-[var(--muted-foreground)] font-mono truncate";
       info.textContent = `${fmtDuration(a.duration)} · ${a.filename}`;
       left.append(nameInp, info);
-
       const right = document.createElement("div");
       right.className = "flex items-center gap-1 shrink-0";
-      const btnPlay = document.createElement("button");
-      btnPlay.className = "px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer";
-      btnPlay.textContent = "▶ 試聽";
-      btnPlay.onclick = () => playSoundByName(a.key);
-
-      const btnStop = document.createElement("button");
-      btnStop.className = "px-2 py-1 rounded bg-[var(--sidebar)] border border-[var(--border)] cursor-pointer";
-      btnStop.textContent = "■";
-      btnStop.title = "停止全部音效";
-      btnStop.onclick = () => stopAllSounds();
-
-      const btnAdd = document.createElement("button");
-      btnAdd.className = "px-2 py-1 rounded bg-[var(--sidebar)] border border-[var(--border)] cursor-pointer";
-      btnAdd.textContent = "+ play_sound";
-      btnAdd.onclick = () => insertBlockIntoSelected({ Call: ["play_sound", [{ Str: a.key }]] });
-
-      const btnDel = document.createElement("button");
-      btnDel.className = "px-1.5 py-1 rounded border border-[var(--border)] cursor-pointer";
-      btnDel.textContent = "×";
-      btnDel.onclick = () => {
-        URL.revokeObjectURL(a.url);
-        state.assets.audios = state.assets.audios.filter(x => x.id !== a.id);
-        renderAssetsPane();
-      };
-      right.append(btnPlay, btnStop, btnAdd, btnDel);
+      const mkB = (t, cls, fn) => { const b = document.createElement("button"); b.className = cls + " cursor-pointer"; b.textContent = t; b.onclick = fn; return b; };
+      right.append(
+        mkB("▶ 試聽", "px-2 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)]", () => playSoundByName(a.key)),
+        mkB("■", "px-2 py-1 rounded bg-[var(--sidebar)] border border-[var(--border)]", stopAllSounds),
+        mkB("+ play_sound", "px-2 py-1 rounded bg-[var(--sidebar)] border border-[var(--border)]", () => insertStmtIntoTarget({ Call: ["play_sound", [{ Str: a.key }]] })),
+        mkB("×", "px-1.5 py-1 rounded border border-[var(--border)]", () => { URL.revokeObjectURL(a.url); state.assets.audios = state.assets.audios.filter(x => x.id !== a.id); renderAssetsPane(); })
+      );
       row.append(left, right);
       al.appendChild(row);
     }
   }
 
-  // Built-in Synth SFX buttons
   const sfxBar = $("builtinSfxBar");
   sfxBar.innerHTML = "";
   for (const s of BUILTIN_SFX) {
@@ -2662,7 +3105,7 @@ function renderAssetsPane() {
     add.className = "px-1.5 py-1 border-l border-[var(--border)] hover:bg-[var(--sidebar)] text-[var(--muted-foreground)] cursor-pointer";
     add.title = `加入 play_sound("${s.key}")`;
     add.textContent = "+";
-    add.onclick = () => insertBlockIntoSelected({ Call: ["play_sound", [{ Str: s.key }]] });
+    add.onclick = () => insertStmtIntoTarget({ Call: ["play_sound", [{ Str: s.key }]] });
     wrap.append(p, add);
     sfxBar.appendChild(wrap);
   }
@@ -2689,23 +3132,25 @@ function tickLoop(now) {
       $("statInst").textContent = String(state.runtime.liveInstances);
       $("statThr").textContent = String(state.runtime.threads.length);
       renderGlobalsBar();
+      renderInspectorBar();
     }
   }
   requestAnimationFrame(tickLoop);
 }
 
-// Tabs switching
+// Tabs
 document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.onclick = () => {
     const target = btn.dataset.tab;
     document.querySelectorAll(".tab-btn").forEach(b => b.dataset.active = String(b === btn));
-    ["blocks","assets","script","bytecode","json"].forEach(t => {
-      $(`pane-${t}`).classList.toggle("hidden", t !== target);
-    });
+    ["blocks","assets","script","bytecode","json"].forEach(t => $(`pane-${t}`).classList.toggle("hidden", t !== target));
   };
 });
 
-// Asset import buttons & drag-drop
+// Palette search
+$("paletteSearch").oninput = (e) => { state.paletteQuery = e.target.value; renderPalette(); };
+
+// Asset import & drag-drop
 $("btnPickImages").onclick = () => $("inputImages").click();
 $("btnPickAudio").onclick = () => $("inputAudio").click();
 $("inputImages").onchange = (e) => { importFiles(e.target.files); e.target.value = ""; };
@@ -2714,51 +3159,123 @@ $("inputAudio").onchange = (e) => { importFiles(e.target.files); e.target.value 
 const dz = $("assetDropzone");
 dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.style.borderColor = "var(--primary)"; });
 dz.addEventListener("dragleave", () => { dz.style.borderColor = ""; });
-dz.addEventListener("drop", (e) => {
-  e.preventDefault();
-  dz.style.borderColor = "";
-  importFiles(e.dataTransfer?.files);
-});
+dz.addEventListener("drop", (e) => { e.preventDefault(); dz.style.borderColor = ""; importFiles(e.dataTransfer?.files); });
 
+// Toolbar actions
+$("exampleSelect").onchange = (e) => loadSource(EXAMPLES[e.target.value], true);
+$("btnRun").onclick = () => {
+  ensureAudioCtx();
+  if (!$("pane-script").classList.contains("hidden")) loadSource($("scriptEditor").value, false);
+  else compileAndRun(true);
+  canvas.focus();
+};
+$("btnSyncFromText").onclick = () => { pushHistory(); loadSource($("scriptEditor").value, false); };
+$("btnPause").onclick = () => {
+  state.paused = !state.paused;
+  $("btnPause").textContent = state.paused ? "▶ 繼續" : "⏸ 暫停";
+  drawStage();
+};
+$("btnStep").onclick = () => {
+  if (!state.runtime) return;
+  state.paused = true;
+  $("btnPause").textContent = "▶ 繼續";
+  state.runtime.frame(1 / 60);
+  drawStage();
+  renderGlobalsBar();
+  renderInspectorBar();
+};
+$("btnUndo").onclick = doUndo;
+$("btnRedo").onclick = doRedo;
 $("btnMute").onclick = () => {
   state.muted = !state.muted;
   if (state.muted) stopAllSounds();
   $("btnMute").textContent = state.muted ? "🔇 靜音" : "🔊 音效開";
 };
-
-$("exampleSelect").onchange = (e) => loadSource(EXAMPLES[e.target.value]);
-$("btnRun").onclick = () => {
-  ensureAudioCtx();
-  if (!$("pane-script").classList.contains("hidden")) loadSource($("scriptEditor").value);
-  else compileAndRun(true);
-  canvas.focus();
-};
-$("btnSyncFromText").onclick = () => loadSource($("scriptEditor").value);
-$("btnPause").onclick = () => {
-  state.paused = !state.paused;
-  $("btnPause").textContent = state.paused ? "▶ 繼續" : "⏸ 暫停";
+$("btnFullscreen").onclick = () => {
+  if (!document.fullscreenElement) $("stageCard").requestFullscreen?.().catch(() => {});
+  else document.exitFullscreen?.().catch(() => {});
 };
 $("btnClearLog").onclick = () => { $("consoleLog").innerHTML = ""; };
+
+// Sprite & Variable / Proc creators
 $("btnAddSprite").onclick = () => {
-  const n = state.project.sprites.length + 1;
+  pushHistory();
+  let n = state.project.sprites.length + 1;
+  while (state.project.sprites.some(s => s.name === `Sprite${n}`)) n++;
   state.project.sprites.push({
-    name: `Sprite${n}`,
-    vars: [],
-    procs: [],
-    scripts: [{ event: "Start", body: [{ Call: ["goto", [{ Num: 0 }, { Num: 0 }]] }] }]
+    name: `Sprite${n}`, vars: [], procs: [],
+    scripts: [{ event: "Start", body: [{ Call: ["goto", [{ Num: 0 }, { Num: 0 }]] }, { Call: ["set_size", [{ Num: 56 }, { Num: 56 }]] }] }]
   });
   state.selectedSprite = state.project.sprites.length - 1;
-  state.selectedScript = 0;
+  state.target = { kind: "script", index: 0, path: [] };
+  renderBlockEditor();
+  compileAndRun(false);
+};
+$("btnRenameSprite").onclick = () => {
+  const sp = state.project?.sprites[state.selectedSprite];
+  if (!sp) return;
+  const next = prompt("輸入新的角色名稱（英文或中文，不含空格）：", sp.name)?.trim();
+  if (!next || next === sp.name) return;
+  if (!/^[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*$/.test(next)) { showError("角色名稱不可包含空白或符號"); return; }
+  pushHistory();
+  sp.name = next;
+  renderBlockEditor();
+  compileAndRun(false);
+};
+$("btnDeleteSprite").onclick = () => {
+  if (!state.project || state.project.sprites.length <= 1) { showError("至少須保留一個角色"); return; }
+  pushHistory();
+  state.project.sprites.splice(state.selectedSprite, 1);
+  state.selectedSprite = Math.max(0, state.selectedSprite - 1);
+  state.target = { kind: "script", index: 0, path: [] };
+  renderBlockEditor();
+  compileAndRun(false);
+};
+$("btnAddGlobal").onclick = () => {
+  const name = prompt("輸入全域變數名稱：", "coins")?.trim();
+  if (!name || !/^[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*$/.test(name)) return;
+  pushHistory();
+  state.project.globals.push({ name, init: { Num: 0 } });
+  renderBlockEditor();
+  compileAndRun(false);
+};
+$("btnAddSpriteVar").onclick = () => {
+  const sp = state.project?.sprites[state.selectedSprite];
+  if (!sp) return;
+  const name = prompt(`輸入 ${sp.name} 的角色變數名稱：`, "hp")?.trim();
+  if (!name || !/^[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*$/.test(name)) return;
+  pushHistory();
+  sp.vars.push({ name, init: { Num: 0 } });
+  renderBlockEditor();
+  compileAndRun(false);
+};
+$("btnAddProc").onclick = () => {
+  const sp = state.project?.sprites[state.selectedSprite];
+  if (!sp) return;
+  const name = prompt(`輸入 ${sp.name} 的自訂函式名稱：`, "helper")?.trim();
+  if (!name || !/^[A-Za-z_\u4e00-\u9fff][A-Za-z0-9_\u4e00-\u9fff]*$/.test(name)) return;
+  pushHistory();
+  sp.procs.push({ name, params: ["x"], body: [{ Return: { Var: "x" } }] });
+  state.target = { kind: "proc", index: sp.procs.length - 1, path: [] };
   renderBlockEditor();
   compileAndRun(false);
 };
 
+// Import & Export
+$("btnImportProj").onclick = () => $("inputProjectFile").click();
+$("inputProjectFile").onchange = async (e) => {
+  const f = e.target.files?.[0];
+  e.target.value = "";
+  if (!f) return;
+  const text = await f.text();
+  pushHistory();
+  loadSource(text, false);
+  logConsole(`[專案] 已匯入 ${f.name}`);
+};
 function downloadText(filename, content) {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([content], { type: "text/plain;charset=utf-8" }));
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(a.href);
+  a.download = filename; a.click(); URL.revokeObjectURL(a.href);
 }
 $("btnExportBf").onclick = () => downloadText("project.bf", printProject(state.project));
 $("btnExportJson").onclick = () => downloadText("project.bfproj", JSON.stringify(state.project, null, 2));
@@ -2768,7 +3285,7 @@ $("btnCopyJson").onclick = () => {
   setTimeout(() => { $("btnCopyJson").textContent = "複製 JSON"; }, 1200);
 };
 
-// Keyboard & Pointer Input on Stage
+// Keyboard shortcuts + Stage input
 function mapKey(code) {
   if (code === "ArrowLeft") return "left";
   if (code === "ArrowRight") return "right";
@@ -2782,7 +3299,12 @@ function mapKey(code) {
 }
 
 window.addEventListener("keydown", (e) => {
-  if (document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName)) return;
+  const inInput = document.activeElement && ["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement.tagName);
+  if ((e.ctrlKey || e.metaKey) && !inInput) {
+    if (e.key.toLowerCase() === "z" && !e.shiftKey) { e.preventDefault(); doUndo(); return; }
+    if (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey)) { e.preventDefault(); doRedo(); return; }
+  }
+  if (inInput) return;
   ensureAudioCtx();
   const k = mapKey(e.code);
   if (k && state.runtime) {
@@ -2802,11 +3324,26 @@ function canvasToWorld(ev) {
   const [cx, cy] = state.runtime ? state.runtime.camera : [0, 0];
   return [cx + nx * 480, cy + ny * 270];
 }
+
+// When paused, allow clicking & dragging any sprite on the canvas to reposition it (and sync `goto(x, y)` in AST!)
 canvas.addEventListener("pointerdown", (e) => {
   canvas.focus();
   ensureAudioCtx();
   if (!state.runtime) return;
   const [wx, wy] = canvasToWorld(e);
+  if (state.paused) {
+    const hitId = state.runtime.pickEntity(wx, wy);
+    state.inspectedEntityId = hitId;
+    state.draggingEntityId = hitId;
+    if (hitId !== null) {
+      const spIdx = state.runtime.entities[hitId].sprite;
+      state.selectedSprite = spIdx;
+      renderBlockEditor();
+    }
+    renderInspectorBar();
+    drawStage();
+    return;
+  }
   state.runtime.click(wx, wy);
 });
 canvas.addEventListener("pointermove", (e) => {
@@ -2814,12 +3351,37 @@ canvas.addEventListener("pointermove", (e) => {
   const [wx, wy] = canvasToWorld(e);
   state.runtime.input.mouseX = wx;
   state.runtime.input.mouseY = wy;
+  if (state.paused && state.draggingEntityId !== null) {
+    const ent = state.runtime.entities[state.draggingEntityId];
+    if (ent) {
+      ent.x = Math.round(wx);
+      ent.y = Math.round(wy);
+      renderInspectorBar();
+      drawStage();
+    }
+  }
 });
 window.addEventListener("pointerup", () => {
   if (state.runtime) state.runtime.input.mouseDown = false;
+  if (state.paused && state.draggingEntityId !== null && state.runtime) {
+    const ent = state.runtime.entities[state.draggingEntityId];
+    const sp = ent && state.project?.sprites[ent.sprite];
+    if (sp && state.draggingEntityId < state.project.sprites.length) {
+      const startSc = sp.scripts.find(sc => sc.event === "Start");
+      const gotoStmt = startSc?.body.find(s => typeof s === "object" && "Call" in s && s.Call[0] === "goto");
+      if (gotoStmt) {
+        pushHistory();
+        gotoStmt.Call[1] = [{ Num: Math.round(ent.x) }, { Num: Math.round(ent.y) }];
+        renderBlockEditor();
+        $("scriptEditor").value = printProject(state.project);
+        $("jsonView").textContent = JSON.stringify(state.project, null, 2);
+        saveAutosave();
+      }
+    }
+    state.draggingEntityId = null;
+  }
 });
 
-// On-screen virtual key pad
 document.querySelectorAll(".vkey-btn").forEach(btn => {
   const k = btn.dataset.vkey;
   const down = (ev) => { ev.preventDefault(); ensureAudioCtx(); if (state.runtime) state.runtime.keyDown(k); };
@@ -2832,9 +3394,23 @@ document.querySelectorAll(".vkey-btn").forEach(btn => {
 
 window.addEventListener("themechange", drawStage);
 
-// Boot with Breakout + Assets Pane initialized
+// Boot: restore autosave if present, else Breakout
 renderAssetsPane();
-loadSource(EXAMPLES.breakout);
+let restored = false;
+try {
+  const raw = localStorage.getItem(AUTOSAVE_KEY);
+  if (raw) {
+    const parsed = JSON.parse(raw);
+    if (parsed?.project?.sprites?.length) {
+      if (parsed.example && EXAMPLES[parsed.example]) $("exampleSelect").value = parsed.example;
+      state.project = parsed.project;
+      renderBlockEditor();
+      compileAndRun(true);
+      restored = true;
+    }
+  }
+} catch (_) {}
+if (!restored) loadSource(EXAMPLES.breakout, true);
 requestAnimationFrame(tickLoop);
 </script>
 </body>
