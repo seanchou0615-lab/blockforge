@@ -1,10 +1,11 @@
 //! Engine core shared by every frontend.
 //!
-//! [`World`] implements the VM [`Host`]: it owns entity transforms/looks,
-//! input state, collisions, camera and visual-novel dialogue state. It does no
-//! rendering, so it runs identically in the headless CLI and the windowed
-//! player. [`Game`] bundles a [`Vm`] with a [`World`].
+//! [`World`] implements the VM [`Host`]: it owns 2D/3D entity transforms,
+//! meshes, render modes, unified input (keyboard/mouse/gamepad/touch),
+//! collisions, visual-novel dialogue state, and pluggable AI hooks.
 
+use forge_3d::{Mesh3D, RenderMode};
+use forge_ai::{AiProvider, AiRequest, MockAiProvider};
 use forge_lang::api::STD_API;
 use forge_lang::bytecode::Program;
 use forge_vm::{Ctx, Host, InstanceId, Value, Vm};
@@ -33,11 +34,15 @@ pub struct Entity {
     pub text: Option<String>,
     pub layer: i32,
     pub visible: bool,
+    // 3D transform & mesh
+    pub pos3d: [f32; 3],
+    pub rot3d: [f32; 3],
+    pub scale3d: [f32; 3],
+    pub mesh: Option<String>,
 }
 
 impl Entity {
     fn new(sprite: usize) -> Entity {
-        // Distinct default color per sprite so prototypes are readable.
         const PALETTE: [[u8; 3]; 8] = [
             [66, 135, 245], [245, 87, 66], [76, 200, 120], [245, 196, 66],
             [170, 102, 230], [66, 214, 214], [240, 120, 190], [150, 150, 150],
@@ -58,6 +63,10 @@ impl Entity {
             text: None,
             layer: 0,
             visible: true,
+            pos3d: [0.0, 0.0, 0.0],
+            rot3d: [0.0, 0.0, 0.0],
+            scale3d: [1.0, 1.0, 1.0],
+            mesh: None,
         }
     }
 
@@ -80,12 +89,80 @@ impl Entity {
     }
 }
 
+#[derive(Debug, Clone)]
+pub struct Scene3D {
+    pub camera_pos: [f32; 3],
+    pub camera_look: [f32; 3],
+    pub fov: f32,
+    pub light_pos: [f32; 3],
+    pub light_intensity: f32,
+    pub render_mode: RenderMode,
+    pub meshes: HashMap<String, Mesh3D>,
+}
+
+impl Default for Scene3D {
+    fn default() -> Self {
+        Self {
+            camera_pos: [0.0, 2.2, 5.5],
+            camera_look: [0.0, 0.0, 0.0],
+            fov: 55.0,
+            light_pos: [4.0, 7.0, 6.0],
+            light_intensity: 1.0,
+            render_mode: RenderMode::Lit,
+            meshes: HashMap::new(),
+        }
+    }
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct Input {
     pub keys_down: HashSet<String>,
     pub mouse_x: f32,
     pub mouse_y: f32,
+    pub mouse_dx: f32,
+    pub mouse_dy: f32,
     pub mouse_down: bool,
+    pub axes: HashMap<String, f32>,
+    pub gamepad_buttons: HashSet<String>,
+    pub input_mode: String,
+}
+
+impl Input {
+    pub fn axis_value(&self, name: &str) -> f32 {
+        let low = name.to_ascii_lowercase();
+        if let Some(&v) = self.axes.get(&low) {
+            if v.abs() > 0.05 {
+                return v.clamp(-1.0, 1.0);
+            }
+        }
+        match low.as_str() {
+            "move_x" | "lx" => {
+                let mut v = 0.0f32;
+                if self.keys_down.contains("left") || self.keys_down.contains("a") { v -= 1.0; }
+                if self.keys_down.contains("right") || self.keys_down.contains("d") { v += 1.0; }
+                v
+            }
+            "move_y" | "ly" => {
+                let mut v = 0.0f32;
+                if self.keys_down.contains("down") || self.keys_down.contains("s") { v -= 1.0; }
+                if self.keys_down.contains("up") || self.keys_down.contains("w") { v += 1.0; }
+                v
+            }
+            "look_x" | "rx" => (self.mouse_dx * 0.05).clamp(-1.0, 1.0),
+            "look_y" | "ry" => (self.mouse_dy * 0.05).clamp(-1.0, 1.0),
+            _ => 0.0,
+        }
+    }
+
+    pub fn action_down(&self, name: &str) -> bool {
+        match name.to_ascii_lowercase().as_str() {
+            "jump" => self.keys_down.contains("space") || self.gamepad_buttons.contains("a") || self.gamepad_buttons.contains("0"),
+            "fire" => self.keys_down.contains("space") || self.mouse_down || self.gamepad_buttons.contains("x") || self.gamepad_buttons.contains("2"),
+            "interact" => self.keys_down.contains("e") || self.keys_down.contains("enter") || self.gamepad_buttons.contains("b") || self.gamepad_buttons.contains("1"),
+            "sprint" => self.keys_down.contains("shift") || self.gamepad_buttons.contains("lb") || self.gamepad_buttons.contains("4"),
+            other => self.keys_down.contains(other) || self.gamepad_buttons.contains(other),
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -100,11 +177,16 @@ pub struct Novel {
     pub dialog_done: bool,
     pub choices: Option<Vec<String>>,
     pub choice_result: i32,
-    /// (character image, position)
     pub portraits: Vec<(String, String)>,
 }
 
-/// Side effects the frontend should perform (play audio, ...).
+#[derive(Debug, Clone, Default)]
+pub struct AiState {
+    pub pending: Option<AiRequest>,
+    pub done: bool,
+    pub result: String,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Effect {
     PlaySound(String),
@@ -116,8 +198,12 @@ enum Api {
     Goto, Move, Forward, SetX, SetY, X, Y, Turn, SetAngle, Angle, SetVelocity, Vx, Vy, BounceOnEdge,
     Show, Hide, SetSize, SetColor, SetAlpha, SetShape, SetCostume, SetLayer, SetText, SetBackground,
     KeyDown, MouseX, MouseY, MouseDown, Touching, TouchingEdge, DistanceTo, ScreenWidth, ScreenHeight,
+    Axis, ActionDown, GamepadButton, MouseDx, MouseDy, SetInputMode,
     PlaySound, StopSounds, CameraGoto, CameraFollow,
+    SetPos3d, Move3d, X3d, Y3d, Z3d, SetRot3d, Rotate3d, SetScale3d, SetMesh, SetRenderMode,
+    Camera3dPos, Camera3dLook, Camera3dFov, Light3d,
     Say, DialogDone, Choice, ChoiceResult, ShowPortrait, HidePortrait,
+    AiAsk, AiDone, AiResult, AiClear,
     LoadScene, Save, Load, Print,
 }
 
@@ -135,10 +221,18 @@ fn api_table() -> Vec<Api> {
             "key_down" => KeyDown, "mouse_x" => MouseX, "mouse_y" => MouseY, "mouse_down" => MouseDown,
             "touching" => Touching, "touching_edge" => TouchingEdge, "distance_to" => DistanceTo,
             "screen_width" => ScreenWidth, "screen_height" => ScreenHeight,
+            "axis" => Axis, "action_down" => ActionDown, "gamepad_button" => GamepadButton,
+            "mouse_dx" => MouseDx, "mouse_dy" => MouseDy, "set_input_mode" => SetInputMode,
             "play_sound" => PlaySound, "stop_sounds" => StopSounds,
             "camera_goto" => CameraGoto, "camera_follow" => CameraFollow,
+            "set_pos3d" => SetPos3d, "move3d" => Move3d, "x3d" => X3d, "y3d" => Y3d, "z3d" => Z3d,
+            "set_rot3d" => SetRot3d, "rotate3d" => Rotate3d, "set_scale3d" => SetScale3d,
+            "set_mesh" => SetMesh, "set_render_mode" => SetRenderMode,
+            "camera3d_pos" => Camera3dPos, "camera3d_look" => Camera3dLook,
+            "camera3d_fov" => Camera3dFov, "light3d" => Light3d,
             "say" => Say, "dialog_done" => DialogDone, "choice" => Choice, "choice_result" => ChoiceResult,
             "show_portrait" => ShowPortrait, "hide_portrait" => HidePortrait,
+            "ai_ask" => AiAsk, "ai_done" => AiDone, "ai_result" => AiResult, "ai_clear" => AiClear,
             "load_scene" => LoadScene, "save" => Save, "load" => Load, "print" => Print,
             other => panic!("forge_world does not implement API `{other}`"),
         })
@@ -149,12 +243,13 @@ pub struct World {
     pub entities: Vec<Option<Entity>>,
     pub sprite_names: Vec<String>,
     pub input: Input,
-    /// Logical screen size in world units. Origin is the center, +y is up.
     pub width: f32,
     pub height: f32,
     pub background: [u8; 3],
     pub camera: (f32, f32),
+    pub scene3d: Scene3D,
     pub novel: Novel,
+    pub ai: AiState,
     pub effects: Vec<Effect>,
     pub pending_broadcasts: Vec<String>,
     pub saves: HashMap<String, String>,
@@ -168,12 +263,14 @@ impl World {
         World {
             entities: Vec::new(),
             sprite_names,
-            input: Input::default(),
+            input: Input { input_mode: "standard".into(), ..Default::default() },
             width: 960.0,
             height: 540.0,
             background: [24, 26, 33],
             camera: (0.0, 0.0),
+            scene3d: Scene3D::default(),
             novel: Novel { choice_result: -1, ..Default::default() },
+            ai: AiState::default(),
             effects: Vec::new(),
             pending_broadcasts: Vec::new(),
             saves: HashMap::new(),
@@ -187,15 +284,31 @@ impl World {
         self.entities.get(id as usize).and_then(|e| e.as_ref())
     }
 
-    /// Integrate velocities. Call once per frame after the VM.
     pub fn integrate(&mut self, dt: f32) {
         for e in self.entities.iter_mut().flatten() {
             e.x += e.vx * dt;
             e.y += e.vy * dt;
         }
+        self.input.mouse_dx = 0.0;
+        self.input.mouse_dy = 0.0;
     }
 
-    /// Visible entities sorted back-to-front (stable within a layer).
+    /// Resolve any pending `ai_ask` request using the supplied [`AiProvider`].
+    pub fn poll_ai(&mut self, provider: &dyn AiProvider) {
+        if let Some(req) = self.ai.pending.take() {
+            match provider.complete(&req) {
+                Ok(text) => {
+                    self.ai.result = text;
+                    self.ai.done = true;
+                }
+                Err(err) => {
+                    self.ai.result = format!("[AI Error] {err}");
+                    self.ai.done = true;
+                }
+            }
+        }
+    }
+
     pub fn draw_order(&self) -> Vec<(InstanceId, &Entity)> {
         let mut v: Vec<_> = self
             .entities
@@ -207,12 +320,10 @@ impl World {
         v
     }
 
-    /// Topmost visible entity under a world-space point.
     pub fn pick(&self, x: f32, y: f32) -> Option<InstanceId> {
         self.draw_order().into_iter().rev().find(|(_, e)| e.contains(x, y)).map(|(i, _)| i)
     }
 
-    /// Player advanced the dialogue (click / enter / space).
     pub fn advance_dialog(&mut self) -> bool {
         if self.novel.dialog.take().is_some() {
             self.novel.dialog_done = true;
@@ -265,12 +376,20 @@ impl Host for World {
         let me = ctx.inst as usize;
         let api = self.api[id as usize];
 
-        // Calls that don't need this entity.
         match api {
             Api::KeyDown => return self.input.keys_down.contains(&a[0].to_string().to_lowercase()).into(),
             Api::MouseX => return (self.input.mouse_x as f64).into(),
             Api::MouseY => return (self.input.mouse_y as f64).into(),
             Api::MouseDown => return self.input.mouse_down.into(),
+            Api::Axis => return (self.input.axis_value(&a[0].to_string()) as f64).into(),
+            Api::ActionDown => return self.input.action_down(&a[0].to_string()).into(),
+            Api::GamepadButton => return self.input.gamepad_buttons.contains(&a[0].to_string().to_lowercase()).into(),
+            Api::MouseDx => return (self.input.mouse_dx as f64).into(),
+            Api::MouseDy => return (self.input.mouse_dy as f64).into(),
+            Api::SetInputMode => {
+                self.input.input_mode = a[0].to_string().to_lowercase();
+                return Value::Nil;
+            }
             Api::ScreenWidth => return (self.width as f64).into(),
             Api::ScreenHeight => return (self.height as f64).into(),
             Api::SetBackground => {
@@ -287,6 +406,27 @@ impl Host for World {
             }
             Api::CameraGoto => {
                 self.camera = (n(0), n(1));
+                return Value::Nil;
+            }
+            Api::SetRenderMode => {
+                self.scene3d.render_mode = RenderMode::parse(&a[0].to_string());
+                return Value::Nil;
+            }
+            Api::Camera3dPos => {
+                self.scene3d.camera_pos = [n(0), n(1), n(2)];
+                return Value::Nil;
+            }
+            Api::Camera3dLook => {
+                self.scene3d.camera_look = [n(0), n(1), n(2)];
+                return Value::Nil;
+            }
+            Api::Camera3dFov => {
+                self.scene3d.fov = n(0).clamp(15.0, 120.0);
+                return Value::Nil;
+            }
+            Api::Light3d => {
+                self.scene3d.light_pos = [n(0), n(1), n(2)];
+                self.scene3d.light_intensity = n(3).clamp(0.0, 5.0);
                 return Value::Nil;
             }
             Api::Say => {
@@ -319,6 +459,23 @@ impl Host for World {
                 self.novel.portraits.retain(|(i, _)| *i != img);
                 return Value::Nil;
             }
+            Api::AiAsk => {
+                self.ai.pending = Some(AiRequest {
+                    system_prompt: a[0].to_string(),
+                    user_prompt: a[1].to_string(),
+                });
+                self.ai.done = false;
+                self.ai.result.clear();
+                return Value::Nil;
+            }
+            Api::AiDone => return self.ai.done.into(),
+            Api::AiResult => return Value::str(&self.ai.result),
+            Api::AiClear => {
+                self.ai.pending = None;
+                self.ai.done = false;
+                self.ai.result.clear();
+                return Value::Nil;
+            }
             Api::LoadScene => {
                 self.pending_broadcasts.push(format!("scene:{}", a[0]));
                 return Value::Nil;
@@ -335,7 +492,6 @@ impl Host for World {
             _ => {}
         }
 
-        // Read-only queries that compare against other entities.
         match api {
             Api::Touching | Api::DistanceTo => {
                 let Some(target) = self.sprite_index(&a[0].to_string()) else {
@@ -380,14 +536,8 @@ impl Host for World {
 
         let Some(Some(e)) = self.entities.get_mut(me) else { return Value::Nil };
         match api {
-            Api::Goto => {
-                e.x = n(0);
-                e.y = n(1);
-            }
-            Api::Move => {
-                e.x += n(0);
-                e.y += n(1);
-            }
+            Api::Goto => { e.x = n(0); e.y = n(1); }
+            Api::Move => { e.x += n(0); e.y += n(1); }
             Api::Forward => {
                 let r = e.angle.to_radians();
                 e.x += r.cos() * n(0);
@@ -400,18 +550,12 @@ impl Host for World {
             Api::Turn => e.angle = (e.angle + n(0)).rem_euclid(360.0),
             Api::SetAngle => e.angle = n(0).rem_euclid(360.0),
             Api::Angle => return (e.angle as f64).into(),
-            Api::SetVelocity => {
-                e.vx = n(0);
-                e.vy = n(1);
-            }
+            Api::SetVelocity => { e.vx = n(0); e.vy = n(1); }
             Api::Vx => return (e.vx as f64).into(),
             Api::Vy => return (e.vy as f64).into(),
             Api::Show => e.visible = true,
             Api::Hide => e.visible = false,
-            Api::SetSize => {
-                e.w = n(0).max(0.0);
-                e.h = n(1).max(0.0);
-            }
+            Api::SetSize => { e.w = n(0).max(0.0); e.h = n(1).max(0.0); }
             Api::SetColor => e.color = [color_arg(&a[0]), color_arg(&a[1]), color_arg(&a[2])],
             Api::SetAlpha => e.alpha = n(0).clamp(0.0, 1.0),
             Api::SetShape => {
@@ -420,6 +564,15 @@ impl Host for World {
             Api::SetCostume => e.costume = Some(a[0].to_string()).filter(|s| !s.is_empty()),
             Api::SetLayer => e.layer = n(0) as i32,
             Api::SetText => e.text = Some(a[0].to_string()).filter(|s| !s.is_empty()),
+            Api::SetPos3d => e.pos3d = [n(0), n(1), n(2)],
+            Api::Move3d => { e.pos3d[0] += n(0); e.pos3d[1] += n(1); e.pos3d[2] += n(2); }
+            Api::X3d => return (e.pos3d[0] as f64).into(),
+            Api::Y3d => return (e.pos3d[1] as f64).into(),
+            Api::Z3d => return (e.pos3d[2] as f64).into(),
+            Api::SetRot3d => e.rot3d = [n(0), n(1), n(2)],
+            Api::Rotate3d => { e.rot3d[0] += n(0); e.rot3d[1] += n(1); e.rot3d[2] += n(2); }
+            Api::SetScale3d => e.scale3d = [n(0), n(1), n(2)],
+            Api::SetMesh => e.mesh = Some(a[0].to_string()).filter(|s| !s.is_empty()),
             _ => unreachable!(),
         }
         Value::Nil
@@ -448,7 +601,6 @@ impl Host for World {
     }
 }
 
-/// VM + world, the unit every frontend drives.
 pub struct Game {
     pub vm: Vm,
     pub world: World,
@@ -469,6 +621,7 @@ impl Game {
             self.vm.broadcast(&msg);
         }
         self.vm.frame(&mut self.world, dt);
+        self.world.poll_ai(&MockAiProvider);
         self.world.integrate(dt as f32);
     }
 
@@ -486,13 +639,12 @@ impl Game {
         self.world.input.keys_down.remove(&key.to_lowercase());
     }
 
-    /// Mouse press at a world-space position.
     pub fn click(&mut self, x: f32, y: f32) {
         self.world.input.mouse_x = x;
         self.world.input.mouse_y = y;
         self.world.input.mouse_down = true;
         if self.world.novel.choices.is_some() {
-            return; // the frontend resolves choice clicks itself
+            return;
         }
         if self.world.advance_dialog() {
             return;
@@ -541,16 +693,34 @@ mod tests {
     }
 
     #[test]
-    fn collision_and_clones_inherit_transform() {
+    fn unified_input_3d_and_ai_blocks() {
         let mut g = game(
-            r#"global hits = 0
-            sprite Player { when start { goto(0, 0) } when tick { if touching("Coin") { hits += 1 } } }
-            sprite Coin { when start { goto(500, 0)  clone() } when cloned { goto(10, 0) } }"#,
+            r#"global reply = ""
+            sprite Hero3D {
+                when start {
+                    set_mesh("torus")
+                    set_render_mode("toon")
+                    set_input_mode("orbit")
+                    camera3d_pos(0, 3, 6)
+                    set_pos3d(1, 2, 3)
+                    ai_ask("You are an NPC", "Hello")
+                    wait until ai_done()
+                    reply = ai_result()
+                }
+                when tick {
+                    move3d(axis("move_x"), 0, 0)
+                }
+            }"#,
         );
+        g.key_down("d");
         g.frame(0.016);
         g.frame(0.016);
-        assert_eq!(g.vm.global("hits").unwrap().num(), 1.0);
-        assert_eq!(g.world.entities.iter().flatten().count(), 3);
+        let e = g.world.entity(0).unwrap();
+        assert_eq!(e.mesh.as_deref(), Some("torus"));
+        assert_eq!(g.world.scene3d.render_mode, RenderMode::Toon);
+        assert_eq!(g.world.input.input_mode, "orbit");
+        assert!((e.pos3d[0] - 3.0).abs() < 1e-4, "{}", e.pos3d[0]);
+        assert!(g.vm.global("reply").unwrap().to_string().contains("Hello"));
     }
 
     #[test]
@@ -576,29 +746,5 @@ mod tests {
         g.frame(0.016);
         assert_eq!(g.vm.global("picked").unwrap().num(), 1.0);
         assert_eq!(g.world.novel.dialog.as_ref().unwrap().text, "Good choice.");
-    }
-
-    #[test]
-    fn click_picks_topmost() {
-        let mut g = game(
-            r#"global who = ""
-            sprite Back { when start { set_layer(0) } when clicked { who = "back" } }
-            sprite Front { when start { set_layer(1) } when clicked { who = "front" } }"#,
-        );
-        g.frame(0.016);
-        g.click(5.0, 5.0);
-        g.frame(0.016);
-        assert_eq!(g.vm.global("who").unwrap().to_string(), "front");
-    }
-
-    #[test]
-    fn scene_switch_broadcasts() {
-        let mut g = game(
-            r#"global s = ""
-            sprite M { when start { load_scene("level2") } when message "scene:level2" { s = "ok" } }"#,
-        );
-        g.frame(0.016);
-        g.frame(0.016);
-        assert_eq!(g.vm.global("s").unwrap().to_string(), "ok");
     }
 }

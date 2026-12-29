@@ -1,0 +1,10 @@
+[package]
+name = "forge_3d"
+description = "BlockForge 3D module: procedural primitives, render modes, and Blender (.glb / .obj / .stl) model importers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

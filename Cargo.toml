@@ -3,6 +3,8 @@ resolver = "2"
 members = [
     "crates/forge_lang",
     "crates/forge_vm",
+    "crates/forge_3d",
+    "crates/forge_ai",
     "crates/forge_world",
     "crates/forge_cli",
     "crates/forge_player",
@@ -16,6 +18,8 @@ license = "MIT"
 [workspace.dependencies]
 forge_lang = { path = "crates/forge_lang" }
 forge_vm = { path = "crates/forge_vm" }
+forge_3d = { path = "crates/forge_3d" }
+forge_ai = { path = "crates/forge_ai" }
 forge_world = { path = "crates/forge_world" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

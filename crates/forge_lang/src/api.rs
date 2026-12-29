@@ -10,9 +10,12 @@ pub enum Category {
     Motion,
     Looks,
     Sensing,
+    Input,
     Sound,
     Camera,
+    ThreeD,
     Novel,
+    Ai,
     Scene,
     Debug,
 }
@@ -60,7 +63,7 @@ pub const STD_API: &[ApiFn] = &[
     f("set_layer", 1, false, Looks, "Draw order; higher is in front."),
     f("set_text", 1, false, Looks, "Show a text label on this sprite."),
     f("set_background", 3, false, Looks, "Set background color (r, g, b)."),
-    // --- sensing ---
+    // --- sensing & unified input ---
     f("key_down", 1, true, Sensing, "Is the key held? e.g. \"left\", \"space\", \"a\"."),
     f("mouse_x", 0, true, Sensing, "Mouse x in world units."),
     f("mouse_y", 0, true, Sensing, "Mouse y in world units."),
@@ -70,12 +73,33 @@ pub const STD_API: &[ApiFn] = &[
     f("distance_to", 1, true, Sensing, "Distance to the named sprite (nearest instance)."),
     f("screen_width", 0, true, Sensing, "Logical screen width."),
     f("screen_height", 0, true, Sensing, "Logical screen height."),
+    f("axis", 1, true, Input, "Unified analog axis (-1..1): \"move_x\", \"move_y\", \"look_x\", \"look_y\", \"lx\", \"ly\", \"rx\", \"ry\", \"wheel\"."),
+    f("action_down", 1, true, Input, "Logical action pressed across keyboard/gamepad/touch: \"jump\", \"fire\", \"interact\", \"sprint\"."),
+    f("gamepad_button", 1, true, Input, "Is gamepad button index/name held? (e.g. 0 / \"a\", \"b\", \"x\", \"y\")."),
+    f("mouse_dx", 0, true, Input, "Relative pointer delta X (for FPS look / orbit)."),
+    f("mouse_dy", 0, true, Input, "Relative pointer delta Y (for FPS look / orbit)."),
+    f("set_input_mode", 1, false, Input, "Switch input profile: \"standard\", \"orbit\", \"fps\", \"gamepad\", \"touch\"."),
     // --- sound ---
     f("play_sound", 1, false, Sound, "Play a sound file."),
     f("stop_sounds", 0, false, Sound, "Stop all sounds."),
     // --- camera ---
     f("camera_goto", 2, false, Camera, "Center the camera on (x, y)."),
     f("camera_follow", 0, false, Camera, "Center the camera on this sprite."),
+    // --- 3D engine & render modes ---
+    f("set_pos3d", 3, false, ThreeD, "Set 3D position (x, y, z)."),
+    f("move3d", 3, false, ThreeD, "Translate in 3D by (dx, dy, dz)."),
+    f("x3d", 0, true, ThreeD, "Current 3D x position."),
+    f("y3d", 0, true, ThreeD, "Current 3D y position."),
+    f("z3d", 0, true, ThreeD, "Current 3D z position."),
+    f("set_rot3d", 3, false, ThreeD, "Set 3D Euler rotation (rx, ry, rz) in degrees."),
+    f("rotate3d", 3, false, ThreeD, "Rotate in 3D by (drx, dry, drz) degrees."),
+    f("set_scale3d", 3, false, ThreeD, "Set 3D scale (sx, sy, sz)."),
+    f("set_mesh", 1, false, ThreeD, "Set 3D mesh: \"cube\", \"sphere\", \"pyramid\", \"plane\", \"torus\", \"cylinder\", or imported Blender model name."),
+    f("set_render_mode", 1, false, ThreeD, "Set 3D renderer mode: \"lit\", \"toon\", \"wireframe\", \"flat\", \"normal\", \"unlit\", \"points\"."),
+    f("camera3d_pos", 3, false, ThreeD, "Set 3D camera eye position (x, y, z)."),
+    f("camera3d_look", 3, false, ThreeD, "Set 3D camera look-at target (x, y, z)."),
+    f("camera3d_fov", 1, false, ThreeD, "Set 3D camera vertical FOV in degrees."),
+    f("light3d", 4, false, ThreeD, "Set 3D directional light position (x, y, z) and intensity."),
     // --- visual novel ---
     f("say", 2, false, Novel, "Show dialogue: speaker, text. Pair with `wait until dialog_done()`."),
     f("dialog_done", 0, true, Novel, "True once the player has advanced past the current dialogue."),
@@ -83,6 +107,11 @@ pub const STD_API: &[ApiFn] = &[
     f("choice_result", 0, true, Novel, "Index of the picked choice, or -1 while waiting."),
     f("show_portrait", 2, false, Novel, "Show character image: name, position (\"left\"/\"center\"/\"right\")."),
     f("hide_portrait", 1, false, Novel, "Hide a character image."),
+    // --- AI interface ---
+    f("ai_ask", 2, false, Ai, "Send async prompt to configured AI provider: system_prompt, user_prompt."),
+    f("ai_done", 0, true, Ai, "True once the latest `ai_ask` response has arrived."),
+    f("ai_result", 0, true, Ai, "Latest text reply returned by the AI provider."),
+    f("ai_clear", 0, false, Ai, "Clear conversation memory / latest AI result."),
     // --- scene ---
     f("load_scene", 1, false, Scene, "Switch to another scene (broadcasts \"scene:<name>\")."),
     f("save", 2, false, Scene, "Persist a value: key, value."),

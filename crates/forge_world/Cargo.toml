@@ -1,6 +1,6 @@
 [package]
 name = "forge_world"
-description = "BlockForge engine core: entities, input, collisions, dialogue — renderer-agnostic and headless-testable"
+description = "BlockForge engine core: 2D/3D entities, unified input, collisions, visual novel, and AI hooks"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,3 +8,5 @@ license.workspace = true
 [dependencies]
 forge_lang.workspace = true
 forge_vm.workspace = true
+forge_3d.workspace = true
+forge_ai.workspace = true
