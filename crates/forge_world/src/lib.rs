@@ -8,6 +8,7 @@ use forge_3d::{Mesh3D, RenderMode};
 use forge_ai::{AiProvider, AiRequest, MockAiProvider};
 use forge_lang::api::STD_API;
 use forge_lang::bytecode::Program;
+use forge_net::LobbySession;
 use forge_vm::{Ctx, Host, InstanceId, Value, Vm};
 use std::collections::{HashMap, HashSet};
 
@@ -204,6 +205,7 @@ enum Api {
     Camera3dPos, Camera3dLook, Camera3dFov, Light3d,
     Say, DialogDone, Choice, ChoiceResult, ShowPortrait, HidePortrait,
     AiAsk, AiDone, AiResult, AiClear,
+    NetJoin, NetLeave, NetSend, NetSyncPos, NetPeerCount, NetMyId, NetChat, NetEmote, NetLastMsg,
     LoadScene, Save, Load, Print,
 }
 
@@ -233,6 +235,9 @@ fn api_table() -> Vec<Api> {
             "say" => Say, "dialog_done" => DialogDone, "choice" => Choice, "choice_result" => ChoiceResult,
             "show_portrait" => ShowPortrait, "hide_portrait" => HidePortrait,
             "ai_ask" => AiAsk, "ai_done" => AiDone, "ai_result" => AiResult, "ai_clear" => AiClear,
+            "net_join" => NetJoin, "net_leave" => NetLeave, "net_send" => NetSend,
+            "net_sync_pos" => NetSyncPos, "net_peer_count" => NetPeerCount, "net_my_id" => NetMyId,
+            "net_chat" => NetChat, "net_emote" => NetEmote, "net_last_msg" => NetLastMsg,
             "load_scene" => LoadScene, "save" => Save, "load" => Load, "print" => Print,
             other => panic!("forge_world does not implement API `{other}`"),
         })
@@ -250,6 +255,7 @@ pub struct World {
     pub scene3d: Scene3D,
     pub novel: Novel,
     pub ai: AiState,
+    pub lobby: LobbySession,
     pub effects: Vec<Effect>,
     pub pending_broadcasts: Vec<String>,
     pub saves: HashMap<String, String>,
@@ -271,6 +277,7 @@ impl World {
             scene3d: Scene3D::default(),
             novel: Novel { choice_result: -1, ..Default::default() },
             ai: AiState::default(),
+            lobby: LobbySession::default(),
             effects: Vec::new(),
             pending_broadcasts: Vec::new(),
             saves: HashMap::new(),
@@ -288,6 +295,10 @@ impl World {
         for e in self.entities.iter_mut().flatten() {
             e.x += e.vx * dt;
             e.y += e.vy * dt;
+        }
+        self.lobby.tick(dt);
+        for (ev, _) in std::mem::take(&mut self.lobby.received_events) {
+            self.pending_broadcasts.push(ev);
         }
         self.input.mouse_dx = 0.0;
         self.input.mouse_dy = 0.0;
@@ -476,6 +487,37 @@ impl Host for World {
                 self.ai.result.clear();
                 return Value::Nil;
             }
+            Api::NetJoin => {
+                self.lobby.join(a[0].to_string());
+                return Value::Nil;
+            }
+            Api::NetLeave => {
+                self.lobby.leave();
+                return Value::Nil;
+            }
+            Api::NetSend => {
+                self.lobby.send_custom(a[0].to_string(), a[1].to_string());
+                return Value::Nil;
+            }
+            Api::NetSyncPos => {
+                if let Some(Some(e)) = self.entities.get(me) {
+                    self.lobby.send_pose(e.pos3d, e.rot3d[1], [e.x, e.y]);
+                }
+                return Value::Nil;
+            }
+            Api::NetPeerCount => return (self.lobby.peers.len() as f64).into(),
+            Api::NetMyId => return Value::str(&self.lobby.my_id),
+            Api::NetChat => {
+                let text = a[0].to_string();
+                self.say_log(format!("[lobby] {}: {text}", self.lobby.my_name));
+                self.lobby.send_chat(text);
+                return Value::Nil;
+            }
+            Api::NetEmote => {
+                self.lobby.send_emote(a[0].to_string());
+                return Value::Nil;
+            }
+            Api::NetLastMsg => return Value::str(&self.lobby.last_custom_msg),
             Api::LoadScene => {
                 self.pending_broadcasts.push(format!("scene:{}", a[0]));
                 return Value::Nil;

@@ -10,3 +10,4 @@ forge_lang.workspace = true
 forge_vm.workspace = true
 forge_3d.workspace = true
 forge_ai.workspace = true
+forge_net.workspace = true

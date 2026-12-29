@@ -416,6 +416,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "forge_net"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "forge_player"
 version = "0.1.0"
 dependencies = [
@@ -442,6 +450,7 @@ dependencies = [
  "forge_3d",
  "forge_ai",
  "forge_lang",
+ "forge_net",
  "forge_vm",
 ]
 

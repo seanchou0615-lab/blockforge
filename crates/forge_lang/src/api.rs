@@ -16,6 +16,7 @@ pub enum Category {
     ThreeD,
     Novel,
     Ai,
+    Net,
     Scene,
     Debug,
 }
@@ -112,6 +113,16 @@ pub const STD_API: &[ApiFn] = &[
     f("ai_done", 0, true, Ai, "True once the latest `ai_ask` response has arrived."),
     f("ai_result", 0, true, Ai, "Latest text reply returned by the AI provider."),
     f("ai_clear", 0, false, Ai, "Clear conversation memory / latest AI result."),
+    // --- P2P multiplayer gallery & networking ---
+    f("net_join", 1, false, Net, "Join or host a P2P lobby room by room ID."),
+    f("net_leave", 0, false, Net, "Leave the current P2P lobby room."),
+    f("net_send", 2, false, Net, "Broadcast a custom P2P message: channel, payload."),
+    f("net_sync_pos", 0, false, Net, "Broadcast this entity's 2D/3D transform to P2P peers."),
+    f("net_peer_count", 0, true, Net, "Number of remote peers currently in the P2P lobby."),
+    f("net_my_id", 0, true, Net, "Local P2P peer ID."),
+    f("net_chat", 1, false, Net, "Send a lobby chat message / floating speech bubble."),
+    f("net_emote", 1, false, Net, "Broadcast a floating emote reaction (e.g. \"👏\", \"🔥\")."),
+    f("net_last_msg", 0, true, Net, "Latest custom P2P payload received via `net_send`."),
     // --- scene ---
     f("load_scene", 1, false, Scene, "Switch to another scene (broadcasts \"scene:<name>\")."),
     f("save", 2, false, Scene, "Persist a value: key, value."),

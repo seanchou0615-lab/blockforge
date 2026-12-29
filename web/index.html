@@ -45,6 +45,7 @@
     .bf-cat-threed   { border-left-color: #0284c7; background: color-mix(in srgb, #0284c7 12%, var(--card)); }
     .bf-cat-novel    { border-left-color: #059669; background: color-mix(in srgb, #059669 10%, var(--card)); }
     .bf-cat-ai       { border-left-color: #16a34a; background: color-mix(in srgb, #16a34a 12%, var(--card)); }
+    .bf-cat-net      { border-left-color: #0ea5e9; background: color-mix(in srgb, #0ea5e9 12%, var(--card)); }
     .bf-cat-input    { border-left-color: #4f46e5; background: color-mix(in srgb, #4f46e5 11%, var(--card)); }
     .bf-cat-var      { border-left-color: #ea580c; background: color-mix(in srgb, #ea580c 10%, var(--card)); }
     .bf-cat-audio    { border-left-color: #db2777; background: color-mix(in srgb, #db2777 10%, var(--card)); }
@@ -109,8 +110,8 @@
       <div class="flex items-center gap-2.5 min-w-0">
         <div class="w-8 h-8 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center font-bold text-sm shrink-0">BF</div>
         <div class="min-w-0">
-          <h1 class="text-sm font-semibold tracking-tight leading-tight truncate">BlockForge Studio 3D + AI</h1>
-          <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate">95+ 積木・WebGL2 3D（7 種渲染模式）・Blender 模型導入・AI 接口・多元輸入</p>
+          <h1 class="text-sm font-semibold tracking-tight leading-tight truncate">BlockForge Studio 3D + AI + P2P</h1>
+          <p class="text-xs text-[var(--muted-foreground)] leading-tight truncate">101 積木・WebGL2 3D（7 渲染模式）・Blender 導入・AI 接口・WebRTC P2P 多人鑑賞大廳</p>
         </div>
       </div>
 
@@ -118,6 +119,7 @@
         <label class="flex items-center gap-1.5 text-xs text-[var(--muted-foreground)]">
           <span>範例</span>
           <select id="exampleSelect" class="bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-lg px-2 py-1.5 text-xs font-medium">
+            <option value="lobby3d">多人 3D 鑑賞大廳 (P2P Lobby)</option>
             <option value="scene3d">3D 渲染展廳 (WebGL2 + Blender)</option>
             <option value="ai_vn_3d">AI 互動 NPC + 3D 夥伴</option>
             <option value="breakout">2D 打磚塊 (Breakout)</option>
@@ -147,22 +149,111 @@
     <!-- Main Responsive Split -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start min-w-0">
 
-      <!-- Left: Editor / Media & Blender Models / AI Interface / Script / Bytecode -->
+      <!-- Left: Editor / Lobby P2P / Media & Blender / AI / Script / Bytecode -->
       <section class="lg:col-span-6 bg-[var(--card)] border border-[var(--border)] rounded-xl overflow-hidden min-w-0 flex flex-col">
         <div class="px-3 py-2 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 bg-[var(--sidebar)]">
           <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap">
-            <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="blocks" data-active="true">積木編輯器</button>
-            <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="assets" data-active="false">素材 / Blender 模型 <span id="assetCountBadge" class="font-mono opacity-80">(0)</span></button>
+            <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="lobby" data-active="true">多人鑑賞大廳 <span id="lobbyCountBadge" class="font-mono opacity-85">(1)</span></button>
+            <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="blocks" data-active="false">積木編輯器</button>
+            <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="assets" data-active="false">素材 / Blender <span id="assetCountBadge" class="font-mono opacity-80">(0)</span></button>
             <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="ai" data-active="false">AI 接口</button>
-            <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="script" data-active="false">.bf 腳本</button>
+            <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="script" data-active="false">.bf</button>
             <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="bytecode" data-active="false">位元組碼</button>
             <button class="tab-btn px-2.5 py-1 rounded-md border border-[var(--border)] text-xs font-medium cursor-pointer" data-tab="json" data-active="false">.bfproj</button>
           </div>
           <span id="compileBadge" class="text-xs font-mono text-[var(--success)]">已編譯</span>
         </div>
 
+        <!-- TAB 0: Multiplayer P2P Gallery Lobby -->
+        <div id="pane-lobby" class="p-3 space-y-3 max-h-[660px] overflow-y-auto text-xs">
+          <!-- My Identity + Room + Local Multi-Tab P2P -->
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--sidebar)] p-3 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-semibold">多人鑑賞大廳（P2P 免伺服器連線）</span>
+              <span id="lobbyStatusBadge" class="font-mono text-[var(--success)]">已加入房間：gallery-01</span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <label class="space-y-1 block">
+                <span class="text-[var(--muted-foreground)]">我的暱稱</span>
+                <input id="lobbyName" type="text" value="鑑賞家" class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 text-xs" />
+              </label>
+              <label class="space-y-1 block">
+                <span class="text-[var(--muted-foreground)]">大廳房號（同機多分頁自動配對）</span>
+                <input id="lobbyRoom" type="text" value="gallery-01" class="w-full bg-[var(--background)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 text-xs font-mono" />
+              </label>
+              <label class="space-y-1 block">
+                <span class="text-[var(--muted-foreground)]">角色代表色</span>
+                <div class="flex items-center gap-1.5">
+                  <input id="lobbyColor" type="color" value="#4cb5ff" class="h-7 w-10 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer" />
+                  <button id="btnLobbyJoin" class="flex-1 px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">連線 / 切換房號</button>
+                </div>
+              </label>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border)]">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button id="btnSpawnBots" class="px-2.5 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] hover:bg-[var(--card)] cursor-pointer">+ 模擬 3 位訪客進場</button>
+                <button id="btnClearBots" class="px-2 py-1 rounded-md bg-[var(--background)] border border-[var(--border)] hover:bg-[var(--card)] cursor-pointer">清除模擬訪客</button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <label class="flex items-center gap-1 cursor-pointer text-[var(--muted-foreground)]">
+                  <input id="chkSyncRender" type="checkbox" checked class="accent-[var(--primary)]" />
+                  <span>同步渲染模式</span>
+                </label>
+                <button id="btnBroadcastWork" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-medium cursor-pointer">📡 同步目前作品與模型給全房</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Real Cross-Device WebRTC P2P Handshake -->
+          <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-semibold">跨裝置真實 WebRTC P2P 連線（免中繼伺服器・點對點加密）</span>
+              <span id="rtcStateTag" class="font-mono text-[var(--muted-foreground)]">待命</span>
+            </div>
+            <p class="text-[var(--muted-foreground)] leading-relaxed">
+              <strong>房主</strong>按「建立邀請碼」並把代碼傳給朋友；<strong>訪客</strong>貼上邀請碼按「加入並產生回覆碼」，再把回覆碼回傳給房主按「完成連線」即可直接 P2P 互動。
+            </p>
+            <div class="flex flex-wrap gap-1.5">
+              <button id="btnRtcHost" class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">1. 房主：建立邀請碼 (Offer)</button>
+              <button id="btnRtcGuest" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] font-medium cursor-pointer">2. 訪客：貼上邀請碼 → 產生回覆碼</button>
+              <button id="btnRtcAccept" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--sidebar)] font-medium cursor-pointer">3. 房主：貼上回覆碼 → 完成連線</button>
+              <button id="btnRtcCopy" class="px-2 py-1 rounded-md border border-[var(--border)] hover:bg-[var(--sidebar)] cursor-pointer">複製下方代碼</button>
+            </div>
+            <textarea id="rtcSignalBox" rows="3" placeholder="在此產生或貼上 P2P 邀請碼 / 回覆碼（Base64 SDP + ICE）…" class="code-area w-full bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-md p-2 text-xs"></textarea>
+          </div>
+
+          <!-- Quick Chat & Emotes + Connected Peers -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-2">
+              <div class="font-semibold">大廳即時互動（頭頂氣泡 & 表情）</div>
+              <div class="flex flex-wrap gap-1">
+                <button class="emote-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--sidebar)] cursor-pointer" data-emote="👋">👋 打招呼</button>
+                <button class="emote-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--sidebar)] cursor-pointer" data-emote="👏">👏 讚嘆</button>
+                <button class="emote-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--sidebar)] cursor-pointer" data-emote="❤️">❤️ 喜歡</button>
+                <button class="emote-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--sidebar)] cursor-pointer" data-emote="🔥">🔥 神作</button>
+                <button class="emote-btn px-2 py-1 rounded border border-[var(--border)] bg-[var(--sidebar)] cursor-pointer" data-emote="✨">✨ 閃亮</button>
+              </div>
+              <div class="flex gap-1.5">
+                <input id="lobbyChatInput" type="text" placeholder="輸入聊天訊息（Enter 送出）…" class="flex-1 min-w-0 bg-[var(--card)] text-[var(--foreground)] border border-[var(--border)] rounded-md px-2 py-1 text-xs" />
+                <button id="btnLobbySendChat" class="px-2.5 py-1 rounded-md bg-[var(--primary)] text-[var(--primary-foreground)] font-medium cursor-pointer">送出</button>
+              </div>
+              <div id="lobbyChatFeed" class="bg-[var(--card)] border border-[var(--border)] rounded-md p-2 h-28 overflow-y-auto space-y-1 font-mono text-xs"></div>
+            </div>
+
+            <div class="rounded-lg border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold">大廳成員清單</span>
+                <span id="peerMeshSummary" class="font-mono text-[var(--muted-foreground)]">1 人在線</span>
+              </div>
+              <div id="lobbyPeersList" class="space-y-1.5 max-h-44 overflow-y-auto"></div>
+            </div>
+          </div>
+        </div>
+
         <!-- TAB 1: Visual Block Editor -->
-        <div id="pane-blocks" class="p-3 space-y-2.5">
+        <div id="pane-blocks" class="hidden p-3 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[var(--border)]">
             <div id="spriteTabs" class="flex flex-wrap items-center gap-1.5"></div>
             <div class="flex items-center gap-1">
@@ -425,6 +516,88 @@
 // 1. EXAMPLES (100% compatible with Rust forge_lang / forge_world)
 // ============================================================================
 const EXAMPLES = {
+  lobby3d: `// 多人 3D 鑑賞大廳（WebRTC P2P + 同機多分頁即時連線）
+// WASD / 方向鍵 / 手把搖桿漫步大廳、Space 跳躍、拖拉旋轉鏡頭、1~7 切換渲染風格！
+global room = "gallery-01"
+global mode = "lit"
+
+sprite GalleryHall {
+    when start {
+        set_background(14, 18, 28)
+        set_render_mode("lit")
+        set_input_mode("orbit")
+        camera3d_pos(0, 3.6, 8.2)
+        camera3d_look(0, 0.4, 0)
+        camera3d_fov(52)
+        light3d(6, 10, 7, 1.2)
+        net_join(room)
+        set_mesh("plane")
+        set_pos3d(0, -1.2, 0)
+        set_scale3d(6.5, 1, 6.5)
+        set_color(34, 42, 60)
+    }
+
+    when key "1" { mode = "lit"       set_render_mode("lit")       play_sound("click") }
+    when key "2" { mode = "toon"      set_render_mode("toon")      play_sound("click") }
+    when key "3" { mode = "wireframe" set_render_mode("wireframe") play_sound("click") }
+    when key "4" { mode = "flat"      set_render_mode("flat")      play_sound("click") }
+    when key "5" { mode = "normal"    set_render_mode("normal")    play_sound("click") }
+    when key "6" { mode = "unlit"     set_render_mode("unlit")     play_sound("click") }
+    when key "7" { mode = "points"    set_render_mode("points")    play_sound("click") }
+    when key "e" { net_emote("👏")    play_sound("chime") }
+}
+
+sprite Pedestal {
+    when start {
+        set_mesh("cylinder")
+        set_pos3d(0, -0.75, 0)
+        set_scale3d(1.6, 0.65, 1.6)
+        set_color(58, 68, 92)
+    }
+}
+
+sprite CenterExhibit {
+    when start {
+        set_mesh("torus")
+        set_pos3d(0, 0.85, 0)
+        set_scale3d(1.15, 1.15, 1.15)
+        set_color(85, 200, 255)
+    }
+
+    when tick {
+        rotate3d(18 * dt(), 48 * dt(), 0)
+        set_pos3d(0, 0.85 + sin(time() * 110) * 0.12, 0)
+    }
+}
+
+sprite MyAvatar {
+    var speed = 3.2
+
+    when start {
+        set_mesh("cylinder")
+        set_pos3d(0, -0.55, 3.2)
+        set_scale3d(0.55, 0.9, 0.55)
+        set_color(76, 181, 255)
+    }
+
+    when tick {
+        var mx = axis("move_x")
+        var my = axis("move_y")
+        var nx = clamp(x3d() + mx * speed * dt(), -5.2, 5.2)
+        var nz = clamp(z3d() - my * speed * dt(), -5.2, 5.2)
+        var ny = -0.55
+        if action_down("jump") {
+            ny = -0.55 + abs(sin(time() * 280)) * 0.85
+        }
+        set_pos3d(nx, ny, nz)
+        if abs(mx) > 0.05 or abs(my) > 0.05 {
+            set_rot3d(0, atan2(mx, -my), 0)
+        }
+        net_sync_pos()
+    }
+}
+`,
+
   scene3d: `// 3D 渲染展廳（支援滑鼠軌道拖拉、滾輪縮放、WASD / 手把搖桿、1~7 切換渲染模式！）
 // 到左側「素材 / Blender 模型」分頁拖放 .glb / .obj / .stl 即可即時替換主模型
 global mode = "lit"
@@ -823,6 +996,8 @@ const API_ARITY = {
   set_mesh:1, set_render_mode:1, camera3d_pos:3, camera3d_look:3, camera3d_fov:1, light3d:4,
   say:2, dialog_done:0, choice:1, choice_result:0, show_portrait:2, hide_portrait:1,
   ai_ask:2, ai_done:0, ai_result:0, ai_clear:0,
+  net_join:1, net_leave:0, net_send:2, net_sync_pos:0, net_peer_count:0,
+  net_my_id:0, net_chat:1, net_emote:1, net_last_msg:0,
   load_scene:1, save:2, load:1, print:1
 };
 
@@ -1782,7 +1957,7 @@ class WebGL3DRenderer {
     return gpu;
   }
 
-  render(rt, entities3d, resolveMesh) {
+  render(rt, entities3d, resolveMesh, remotePeers = []) {
     const gl = this.gl;
     if (!gl) return false;
     gl.viewport(0, 0, this.canvas.width, this.canvas.height);
@@ -1811,14 +1986,11 @@ class WebGL3DRenderer {
     gl.bindVertexArray(this.gridVao);
     gl.drawArrays(gl.LINES, 0, this.gridCount);
 
-    // Draw every 3D entity
-    gl.uniform1i(this.u.uMode, modeInt);
-    for (const e of entities3d) {
-      const mesh = resolveMesh(e.mesh);
-      if (!mesh) continue;
+    const drawOne = (mesh, pos, rot, scale, color, alpha = 1) => {
+      if (!mesh) return;
       const gpu = this.uploadMesh(mesh);
-      gl.uniformMatrix4fv(this.u.uModel, false, Mat4.model(e.pos3d, e.rot3d, e.scale3d));
-      gl.uniform4f(this.u.uColor, e.color[0] / 255, e.color[1] / 255, e.color[2] / 255, e.alpha);
+      gl.uniformMatrix4fv(this.u.uModel, false, Mat4.model(pos, rot, scale));
+      gl.uniform4f(this.u.uColor, color[0] / 255, color[1] / 255, color[2] / 255, alpha);
       gl.bindVertexArray(gpu.vao);
       if (modeInt === 2) {
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gpu.wb);
@@ -1829,7 +2001,26 @@ class WebGL3DRenderer {
         gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gpu.ib);
         gl.drawElements(gl.TRIANGLES, gpu.triLen, gl.UNSIGNED_INT, 0);
       }
+    };
+
+    // Draw every 3D entity
+    gl.uniform1i(this.u.uMode, modeInt);
+    for (const e of entities3d) {
+      drawOne(resolveMesh(e.mesh), e.pos3d, e.rot3d, e.scale3d, e.color, e.alpha);
     }
+
+    // Draw every remote P2P peer as a stylized 3D avatar (body cylinder + head sphere)
+    if (remotePeers && remotePeers.length) {
+      const bodyMesh = BUILTIN_MESHES.cylinder;
+      const headMesh = BUILTIN_MESHES.sphere;
+      for (const p of remotePeers) {
+        const c = p.color || [120, 200, 255];
+        const headCol = [Math.min(255, c[0] + 32), Math.min(255, c[1] + 32), Math.min(255, c[2] + 32)];
+        drawOne(bodyMesh, p.pos3d, [0, p.rotY || 0, 0], [0.55, 0.85, 0.55], c, 0.96);
+        drawOne(headMesh, [p.pos3d[0], p.pos3d[1] + 0.68, p.pos3d[2]], [0, p.rotY || 0, 0], [0.42, 0.42, 0.42], headCol, 0.98);
+      }
+    }
+
     gl.bindVertexArray(null);
     return true;
   }
@@ -1865,6 +2056,7 @@ class ForgeRuntime {
     this.onSound = hooks.onSound || (() => {});
     this.onAiAsk = hooks.onAiAsk || ((sys, prompt, done) => done(`[Mock AI] ${prompt}`));
     this.onModeChange = hooks.onModeChange || (() => {});
+    this.onNet = hooks.onNet || null;
 
     this.globals = program.globals.map(g => deepCopy(g.init));
     this.globalNames = program.globals.map(g => g.name);
@@ -2307,6 +2499,15 @@ class ForgeRuntime {
       case "ai_done": return this.ai.done;
       case "ai_result": return this.ai.result;
       case "ai_clear": this.ai.done = false; this.ai.result = ""; this.ai.reqId++; return null;
+      case "net_join": this.onNet?.("join", toStr(a[0])); return null;
+      case "net_leave": this.onNet?.("leave"); return null;
+      case "net_send": this.onNet?.("send", toStr(a[0]), toStr(a[1])); return null;
+      case "net_sync_pos": if (e) this.onNet?.("pose", e.pos3d, e.rot3d[1], [e.x, e.y]); return null;
+      case "net_peer_count": return this.onNet?.("peer_count") ?? 0;
+      case "net_my_id": return this.onNet?.("my_id") ?? "local";
+      case "net_chat": this.onNet?.("chat", toStr(a[0])); return null;
+      case "net_emote": this.onNet?.("emote", toStr(a[0])); return null;
+      case "net_last_msg": return this.onNet?.("last_msg") ?? "";
       case "load_scene": this.pendingBroadcasts.push(`scene:${toStr(a[0])}`); return null;
       case "save": this.saves.set(toStr(a[0]), toStr(a[1])); return null;
       case "load": return this.saves.get(toStr(a[0])) ?? "";
@@ -2383,11 +2584,12 @@ class ForgeRuntime {
 }
 
 // ============================================================================
-// 6. 95+ BLOCK CATALOG + AI PROVIDER CLIENT + STUDIO STATE
+// 6. 101-BLOCK CATALOG + AI PROVIDER CLIENT + P2P LOBBY + STUDIO STATE
 // ============================================================================
 const CATEGORIES = [
   { id: "all",      label: "全部" },
   { id: "event",    label: "⚡ 事件" },
+  { id: "net",      label: "🌐 P2P" },
   { id: "threed",   label: "🧊 3D" },
   { id: "ai",       label: "🤖 AI" },
   { id: "input",    label: "🎮 輸入" },
@@ -2408,6 +2610,17 @@ const PALETTE_ITEMS = [
   { kind: "hat", cat: "event", label: "當廣播 when message", kw: "message 廣播", make: () => ({ event: { Message: "go" }, body: [] }) },
   { kind: "hat", cat: "event", label: "當被點擊 when clicked", kw: "click 點擊", make: () => ({ event: "Clicked", body: [] }) },
   { kind: "hat", cat: "event", label: "當分身 when cloned", kw: "clone 分身", make: () => ({ event: "Cloned", body: [] }) },
+
+  // P2P Multiplayer Lobby (9)
+  { kind: "stmt", cat: "net", label: "加入大廳 net_join(房號)", kw: "net p2p lobby join 房間 大廳 多人", make: () => ({ Call: ["net_join", [{ Str: "gallery-01" }]] }) },
+  { kind: "stmt", cat: "net", label: "離開大廳 net_leave()", kw: "net p2p leave 離開 斷線", make: () => ({ Call: ["net_leave", []] }) },
+  { kind: "stmt", cat: "net", label: "同步位置 net_sync_pos()", kw: "net p2p sync pos 同步 座標 位置", make: () => ({ Call: ["net_sync_pos", []] }) },
+  { kind: "stmt", cat: "net", label: "大廳聊天 net_chat(訊息)", kw: "net p2p chat 聊天 訊息 氣泡", make: () => ({ Call: ["net_chat", [{ Str: "大家好，這個作品超酷！" }]] }) },
+  { kind: "stmt", cat: "net", label: "頭頂表情 net_emote(表情)", kw: "net p2p emote 表情 互動", make: () => ({ Call: ["net_emote", [{ Str: "👏" }]] }) },
+  { kind: "stmt", cat: "net", label: "P2P 自訂事件 net_send", kw: "net p2p send event 廣播 同步", make: () => ({ Call: ["net_send", [{ Str: "ping" }, { Str: "hello" }]] }) },
+  { kind: "expr", cat: "net", label: "在線人數 net_peer_count()", kw: "net p2p peers count 人數", expr: "net_peer_count()" },
+  { kind: "expr", cat: "net", label: "我的節點 ID net_my_id()", kw: "net p2p id 節點", expr: "net_my_id()" },
+  { kind: "expr", cat: "net", label: "最後訊息 net_last_msg()", kw: "net p2p msg 訊息", expr: "net_last_msg()" },
 
   // 3D & Blender & Render Modes (14)
   { kind: "stmt", cat: "threed", label: "3D 模型 set_mesh(名稱)", kw: "3d mesh blender glb obj 模型", make: () => ({ Call: ["set_mesh", [{ Str: firstModelKey() }]] }) },
@@ -2715,6 +2928,538 @@ function playSoundByName(name) {
 }
 
 // ============================================================================
+// 6B. P2P MULTIPLAYER LOBBY (WebRTC DataChannel + BroadcastChannel + Bot Peers)
+// ============================================================================
+function hexToRgb(hex) {
+  const m = String(hex || "#4cb5ff").match(/^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  return m ? [parseInt(m[1], 16), parseInt(m[2], 16), parseInt(m[3], 16)] : [76, 181, 255];
+}
+function rgbToHex(rgb) {
+  return "#" + (rgb || [76, 181, 255]).map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+}
+function encodeSignalB64(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = "";
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+function decodeSignalB64(code) {
+  const clean = String(code || "").trim().replace(/\s+/g, "");
+  if (!clean) throw new Error("請先貼上邀請碼或回覆碼");
+  const bin = atob(clean);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+const BOT_PROFILES = [
+  { id: "bot_mei",  name: "小美・策展人", color: [244, 114, 182], radius: 2.55, angle: 0.4,  speed: 0.42 },
+  { id: "bot_zhe",  name: "阿哲・3D師",   color: [74, 222, 128],  radius: 3.35, angle: 2.5,  speed: -0.34 },
+  { id: "bot_mina", name: "Mina・訪客",   color: [250, 204, 21],  radius: 2.95, angle: 4.6,  speed: 0.37 },
+];
+const BOT_LINES = [
+  "這個 3D 展品打光好漂亮！",
+  "試試按 2 切換卡通渲染，超有質感！",
+  "按 3 看線框拓樸超清楚！",
+  "拖拉 Blender .glb 進來大家都能一起看～",
+  "P2P 免伺服器直連好順暢！",
+  "我最喜歡甜甜圈慢慢旋轉的感覺 ✨",
+];
+const BOT_EMOTES = ["👏", "🔥", "✨", "❤️", "👋"];
+
+class P2PLobbyManager {
+  constructor(hooks = {}) {
+    this.myId = "p_" + Math.random().toString(36).slice(2, 8);
+    this.name = "鑑賞家";
+    this.color = [76, 181, 255];
+    this.room = "gallery-01";
+    this.joined = false;
+
+    this.localPos3d = [0, -0.55, 3.2];
+    this.localRotY = 0;
+    this.localChat = null;  // { text, ttl }
+    this.localEmote = null; // { text, ttl, age }
+
+    this.peers = new Map();     // peerId -> PeerState
+    this.bc = null;             // BroadcastChannel (same-device multi-tab P2P)
+    this.rtcPeers = new Map();  // connId -> { pc, dc, remotePeerId, role }
+    this.pendingHostConn = null;
+    this.nextConnSeq = 1;
+    this.lastCustomMsg = "";
+    this.chatLog = [];
+
+    this._poseAccum = 0;
+    this._helloAccum = 0;
+    this._dirtyPose = false;
+
+    this.onPeerListChange = hooks.onPeerListChange || (() => {});
+    this.onChatAppend = hooks.onChatAppend || (() => {});
+    this.onRenderModeRemote = hooks.onRenderModeRemote || (() => {});
+    this.onWorkSyncReceived = hooks.onWorkSyncReceived || (() => {});
+    this.onCustomEvent = hooks.onCustomEvent || (() => {});
+    this.onStatusChange = hooks.onStatusChange || (() => {});
+    this.onRtcStateChange = hooks.onRtcStateChange || (() => {});
+    this.onLog = hooks.onLog || (() => {});
+  }
+
+  get peerCount() { return this.peers.size; }
+
+  join(room) {
+    const cleanRoom = String(room || "gallery-01").trim() || "gallery-01";
+    if (this.joined && this.room === cleanRoom && this.bc) {
+      this.sendPacket({ type: "hello", wantReply: true, pos3d: this.localPos3d, rotY: this.localRotY });
+      return;
+    }
+    if (this.bc) {
+      try { this.bc.postMessage({ type: "leave", from: this.myId, room: this.room }); this.bc.close(); } catch (_) {}
+      this.bc = null;
+    }
+    // Remove non-bot BC peers from previous room
+    for (const [id, p] of this.peers) {
+      if (p.transport === "bc") this.peers.delete(id);
+    }
+    this.room = cleanRoom;
+    this.joined = true;
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        this.bc = new BroadcastChannel(`blockforge-p2p-${this.room}`);
+        this.bc.onmessage = (ev) => {
+          if (ev.data && typeof ev.data === "object") this.handlePacket(ev.data, "bc", null);
+        };
+      } catch (_) { this.bc = null; }
+    }
+    this.sendPacket({ type: "hello", wantReply: true, pos3d: this.localPos3d, rotY: this.localRotY });
+    this.onStatusChange(`已加入房間：${this.room}`, true);
+    this.onPeerListChange();
+  }
+
+  leave() {
+    if (!this.joined) return;
+    this.sendPacket({ type: "leave" });
+    if (this.bc) { try { this.bc.close(); } catch (_) {} this.bc = null; }
+    for (const [, conn] of this.rtcPeers) {
+      try { conn.dc?.close(); conn.pc?.close(); } catch (_) {}
+    }
+    this.rtcPeers.clear();
+    this.pendingHostConn = null;
+    this.peers.clear();
+    this.joined = false;
+    this.onStatusChange("已離線", false);
+    this.onRtcStateChange("已斷線");
+    this.onPeerListChange();
+  }
+
+  updateIdentity(name, hexColor) {
+    const clean = String(name || "").trim();
+    if (clean) this.name = clean.slice(0, 20);
+    if (hexColor) this.color = hexToRgb(hexColor);
+    if (this.joined) {
+      this.sendPacket({ type: "hello", wantReply: false, pos3d: this.localPos3d, rotY: this.localRotY });
+    }
+    this.onPeerListChange();
+  }
+
+  sendPacket(pkt, skipConnId = null, skipBc = false) {
+    const envelope = {
+      ...pkt,
+      from: pkt.from || this.myId,
+      name: pkt.name || this.name,
+      color: pkt.color || this.color,
+      room: this.room,
+      ts: Date.now(),
+    };
+    if (!skipBc && this.bc) {
+      try { this.bc.postMessage(envelope); } catch (_) {}
+    }
+    const raw = JSON.stringify(envelope);
+    for (const [cid, conn] of this.rtcPeers) {
+      if (cid === skipConnId) continue;
+      if (conn.dc && conn.dc.readyState === "open") {
+        try { conn.dc.send(raw); } catch (_) {}
+      }
+    }
+  }
+
+  _upsertPeer(pkt, transport) {
+    let p = this.peers.get(pkt.from);
+    const isNew = !p;
+    const pos = Array.isArray(pkt.pos3d) && pkt.pos3d.length === 3 ? pkt.pos3d.map(Number) : [0, -0.55, 2.6];
+    if (!p) {
+      p = {
+        id: pkt.from,
+        name: pkt.name || pkt.from,
+        color: Array.isArray(pkt.color) ? pkt.color : [130, 190, 255],
+        transport,
+        pos3d: [...pos],
+        targetPos3d: [...pos],
+        rotY: Number(pkt.rotY) || 0,
+        targetRotY: Number(pkt.rotY) || 0,
+        chat: null,
+        emote: null,
+        isBot: transport === "bot",
+        lastSeen: Date.now(),
+      };
+      this.peers.set(pkt.from, p);
+    } else {
+      if (pkt.name) p.name = pkt.name;
+      if (Array.isArray(pkt.color)) p.color = pkt.color;
+      if (transport && transport !== "bot") p.transport = transport;
+      p.lastSeen = Date.now();
+    }
+    if (isNew) {
+      this.onPeerListChange();
+    }
+    return { peer: p, isNew };
+  }
+
+  handlePacket(pkt, transport = "bc", sourceConnId = null) {
+    if (!pkt || typeof pkt !== "object" || !pkt.from) return;
+    if (pkt.from === this.myId) return;
+
+    // Bind WebRTC connection to remote peer id for disconnect cleanup
+    if (sourceConnId && this.rtcPeers.has(sourceConnId)) {
+      this.rtcPeers.get(sourceConnId).remotePeerId = pkt.from;
+    }
+
+    // Star-mesh relay: if this node has multiple WebRTC links, forward packets from one peer to others
+    if (!pkt._relayed && transport !== "bot" && this.rtcPeers.size > 0) {
+      const hasOtherRtc = Array.from(this.rtcPeers.keys()).some(cid => cid !== sourceConnId);
+      if (hasOtherRtc || (transport === "webrtc" && this.bc)) {
+        this.sendPacket({ ...pkt, _relayed: true }, sourceConnId, transport === "bc");
+      }
+    }
+
+    switch (pkt.type) {
+      case "hello": {
+        const { peer, isNew } = this._upsertPeer(pkt, transport);
+        if (Array.isArray(pkt.pos3d) && pkt.pos3d.length === 3) {
+          peer.targetPos3d = pkt.pos3d.map(Number);
+          if (isNew) peer.pos3d = [...peer.targetPos3d];
+        }
+        if (isNew) {
+          this.appendChat("系統", `${peer.name} 進入了鑑賞大廳 (${transport === "webrtc" ? "WebRTC P2P" : transport === "bot" ? "模擬訪客" : "多分頁 P2P"})`, [148, 163, 184]);
+        }
+        if (pkt.wantReply && transport !== "bot") {
+          this.sendPacket({ type: "hello", wantReply: false, pos3d: this.localPos3d, rotY: this.localRotY });
+        }
+        this.onPeerListChange();
+        break;
+      }
+      case "pose": {
+        const { peer, isNew } = this._upsertPeer(pkt, transport);
+        if (Array.isArray(pkt.pos3d) && pkt.pos3d.length === 3) {
+          peer.targetPos3d = pkt.pos3d.map(Number);
+          if (isNew) peer.pos3d = [...peer.targetPos3d];
+        }
+        if (pkt.rotY !== undefined) {
+          peer.targetRotY = Number(pkt.rotY) || 0;
+          if (isNew) peer.rotY = peer.targetRotY;
+        }
+        break;
+      }
+      case "chat": {
+        const { peer } = this._upsertPeer(pkt, transport);
+        const text = String(pkt.text || "").trim().slice(0, 140);
+        if (text) {
+          peer.chat = { text, ttl: 5.5 };
+          this.appendChat(peer.name, text, peer.color);
+        }
+        break;
+      }
+      case "emote": {
+        const { peer } = this._upsertPeer(pkt, transport);
+        const emote = String(pkt.emote || "👏").slice(0, 8);
+        peer.emote = { text: emote, ttl: 3.0, age: 0 };
+        break;
+      }
+      case "render_mode": {
+        const mode = String(pkt.mode || "");
+        if (mode) this.onRenderModeRemote(mode, pkt.name || pkt.from);
+        break;
+      }
+      case "custom": {
+        this._upsertPeer(pkt, transport);
+        this.lastCustomMsg = String(pkt.payload ?? "");
+        this.onCustomEvent(String(pkt.event || "msg"), this.lastCustomMsg, pkt.name || pkt.from);
+        break;
+      }
+      case "work_sync": {
+        const { peer } = this._upsertPeer(pkt, transport);
+        this.onWorkSyncReceived(pkt, peer.name);
+        break;
+      }
+      case "leave": {
+        const old = this.peers.get(pkt.from);
+        if (old) {
+          this.peers.delete(pkt.from);
+          this.appendChat("系統", `${old.name} 離開了大廳`, [148, 163, 184]);
+          this.onPeerListChange();
+        }
+        break;
+      }
+    }
+  }
+
+  appendChat(sender, text, color) {
+    const entry = { sender, text, color: color || [148, 163, 184], time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }) };
+    this.chatLog.push(entry);
+    if (this.chatLog.length > 60) this.chatLog.shift();
+    this.onChatAppend(entry);
+  }
+
+  syncLocalPose(pos3d, rotY = 0) {
+    if (!Array.isArray(pos3d) || pos3d.length < 3) return;
+    const dx = Math.abs(pos3d[0] - this.localPos3d[0]) + Math.abs(pos3d[1] - this.localPos3d[1]) + Math.abs(pos3d[2] - this.localPos3d[2]);
+    const dr = Math.abs((rotY || 0) - this.localRotY);
+    this.localPos3d = [pos3d[0], pos3d[1], pos3d[2]];
+    this.localRotY = rotY || 0;
+    if (dx > 0.004 || dr > 0.5) this._dirtyPose = true;
+  }
+
+  sendChat(text) {
+    const clean = String(text || "").trim().slice(0, 140);
+    if (!clean) return;
+    this.localChat = { text: clean, ttl: 5.5 };
+    this.appendChat(`${this.name} (我)`, clean, this.color);
+    this.sendPacket({ type: "chat", text: clean });
+  }
+
+  sendEmote(emote) {
+    const clean = String(emote || "👏").slice(0, 8);
+    this.localEmote = { text: clean, ttl: 3.0, age: 0 };
+    this.sendPacket({ type: "emote", emote: clean });
+  }
+
+  sendCustom(event, payload) {
+    this.sendPacket({ type: "custom", event: String(event || "msg"), payload: String(payload ?? "") });
+  }
+
+  broadcastRenderMode(mode) {
+    if (!this.joined) return;
+    this.sendPacket({ type: "render_mode", mode });
+  }
+
+  broadcastWork(source, models = []) {
+    // Pack imported Blender meshes (compact arrays) if within 240 KB budget so DataChannels stay responsive
+    const packedModels = [];
+    let byteBudget = 240000;
+    for (const m of models) {
+      if (!m?.mesh?.positions || !m?.mesh?.indices) continue;
+      const pos = Array.from(m.mesh.positions, v => Math.round(v * 1000) / 1000);
+      const idx = Array.from(m.mesh.indices);
+      const estBytes = pos.length * 6 + idx.length * 5;
+      if (estBytes > byteBudget) continue;
+      byteBudget -= estBytes;
+      packedModels.push({ key: m.key, filename: m.filename || `${m.key}.glb`, pos, idx });
+    }
+    this.sendPacket({ type: "work_sync", source, models: packedModels });
+    this.appendChat("系統", `已向全房廣播目前作品${packedModels.length ? `與 ${packedModels.length} 個 Blender 3D 模型` : ""}！`, [56, 189, 248]);
+  }
+
+  // Serverless WebRTC DataChannel P2P Handshake (No Signaling Server Needed!)
+  _createPeerConnection(role) {
+    if (typeof RTCPeerConnection === "undefined") {
+      throw new Error("目前環境不支援 WebRTC RTCPeerConnection");
+    }
+    const connId = `rtc_${this.nextConnSeq++}`;
+    const pc = new RTCPeerConnection({
+      iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }],
+    });
+    const record = { connId, pc, dc: null, remotePeerId: null, role };
+    pc.onconnectionstatechange = () => {
+      if (pc.connectionState === "connected") {
+        this.onRtcStateChange(`WebRTC P2P 已直連 (${this._openRtcCount()} 連線)`);
+      } else if (["disconnected", "failed", "closed"].includes(pc.connectionState)) {
+        if (record.remotePeerId && this.peers.has(record.remotePeerId)) {
+          const old = this.peers.get(record.remotePeerId);
+          this.peers.delete(record.remotePeerId);
+          this.appendChat("系統", `${old.name} (WebRTC) 已斷線`, [148, 163, 184]);
+        }
+        this.rtcPeers.delete(connId);
+        this.onRtcStateChange(this._openRtcCount() > 0 ? `WebRTC P2P (${this._openRtcCount()} 連線)` : "待命");
+        this.onPeerListChange();
+      }
+    };
+    return record;
+  }
+
+  _bindDataChannel(record, dc) {
+    record.dc = dc;
+    dc.onopen = () => {
+      this.onRtcStateChange(`WebRTC P2P 已直連 (${this._openRtcCount()} 連線)`);
+      this.appendChat("系統", "WebRTC 點對點通道已建立！正在同步成員資料…", [74, 222, 128]);
+      const hello = JSON.stringify({
+        type: "hello", wantReply: true, from: this.myId, name: this.name, color: this.color,
+        room: this.room, pos3d: this.localPos3d, rotY: this.localRotY, ts: Date.now(),
+      });
+      try { dc.send(hello); } catch (_) {}
+      this.onPeerListChange();
+    };
+    dc.onmessage = (ev) => {
+      try {
+        const pkt = JSON.parse(ev.data);
+        this.handlePacket(pkt, "webrtc", record.connId);
+      } catch (_) {}
+    };
+    dc.onclose = () => {
+      if (record.remotePeerId && this.peers.has(record.remotePeerId)) {
+        this.peers.delete(record.remotePeerId);
+      }
+      this.rtcPeers.delete(record.connId);
+      this.onRtcStateChange(this._openRtcCount() > 0 ? `WebRTC P2P (${this._openRtcCount()} 連線)` : "待命");
+      this.onPeerListChange();
+    };
+  }
+
+  _openRtcCount() {
+    let n = 0;
+    for (const [, c] of this.rtcPeers) if (c.dc && c.dc.readyState === "open") n++;
+    return n;
+  }
+
+  _waitIceGathering(pc, timeoutMs = 2500) {
+    if (pc.iceGatheringState === "complete") return Promise.resolve();
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => { pc.onicegatheringstatechange = null; resolve(); }, timeoutMs);
+      pc.onicegatheringstatechange = () => {
+        if (pc.iceGatheringState === "complete") { clearTimeout(timer); pc.onicegatheringstatechange = null; resolve(); }
+      };
+    });
+  }
+
+  async createHostOffer() {
+    this.onRtcStateChange("正在蒐集 ICE 候選節點…");
+    const rec = this._createPeerConnection("host");
+    const dc = rec.pc.createDataChannel("blockforge-lobby", { ordered: true });
+    this._bindDataChannel(rec, dc);
+    const offer = await rec.pc.createOffer();
+    await rec.pc.setLocalDescription(offer);
+    await this._waitIceGathering(rec.pc);
+    this.rtcPeers.set(rec.connId, rec);
+    this.pendingHostConn = rec;
+    this.onRtcStateChange("邀請碼已就緒，等待訪客回覆碼");
+    return encodeSignalB64({ v: 1, type: "offer", room: this.room, name: this.name, sdp: rec.pc.localDescription });
+  }
+
+  async joinWithOffer(code) {
+    const sig = decodeSignalB64(code);
+    if (!sig?.sdp || sig.type !== "offer") throw new Error("這不是有效的房主邀請碼 (Offer)");
+    this.onRtcStateChange("正在建立點對點回覆碼…");
+    const rec = this._createPeerConnection("guest");
+    rec.pc.ondatachannel = (ev) => this._bindDataChannel(rec, ev.channel);
+    await rec.pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+    const answer = await rec.pc.createAnswer();
+    await rec.pc.setLocalDescription(answer);
+    await this._waitIceGathering(rec.pc);
+    this.rtcPeers.set(rec.connId, rec);
+    this.onRtcStateChange("回覆碼已產生，請傳回給房主完成連線");
+    return encodeSignalB64({ v: 1, type: "answer", room: sig.room || this.room, name: this.name, sdp: rec.pc.localDescription });
+  }
+
+  async acceptGuestAnswer(code) {
+    const sig = decodeSignalB64(code);
+    if (!sig?.sdp || sig.type !== "answer") throw new Error("這不是有效的訪客回覆碼 (Answer)");
+    if (!this.pendingHostConn) throw new Error("請先按「1. 房主：建立邀請碼」再貼上回覆碼");
+    await this.pendingHostConn.pc.setRemoteDescription(new RTCSessionDescription(sig.sdp));
+    this.pendingHostConn = null;
+    this.onRtcStateChange("正在建立直連通道…");
+  }
+
+  // Autonomous Simulated Lobby Visitors (flows through exact same handlePacket pipeline)
+  spawnBots() {
+    for (const bp of BOT_PROFILES) {
+      const px = Math.cos(bp.angle) * bp.radius;
+      const pz = Math.sin(bp.angle) * bp.radius;
+      this.handlePacket({
+        type: "hello", from: bp.id, name: bp.name, color: bp.color,
+        pos3d: [px, -0.55, pz], rotY: (-bp.angle * 180 / Math.PI), wantReply: false,
+      }, "bot");
+      const peer = this.peers.get(bp.id);
+      if (peer) {
+        peer.isBot = true;
+        peer.botAngle = bp.angle;
+        peer.botRadius = bp.radius;
+        peer.botSpeed = bp.speed;
+        peer.botActionTimer = 1.5 + Math.random() * 3.5;
+        peer.botHopPhase = Math.random() * 6.28;
+      }
+    }
+    this.handlePacket({ type: "chat", from: BOT_PROFILES[0].id, name: BOT_PROFILES[0].name, color: BOT_PROFILES[0].color, text: "歡迎來到 BlockForge 3D 鑑賞大廳！用 WASD 走動看看展品吧～" }, "bot");
+    this.onPeerListChange();
+  }
+
+  clearBots() {
+    for (const bp of BOT_PROFILES) {
+      if (this.peers.has(bp.id)) {
+        this.handlePacket({ type: "leave", from: bp.id }, "bot");
+      }
+    }
+  }
+
+  tick(dt) {
+    // 1. Decay local chat / emote bubbles
+    if (this.localChat) {
+      this.localChat.ttl -= dt;
+      if (this.localChat.ttl <= 0) this.localChat = null;
+    }
+    if (this.localEmote) {
+      this.localEmote.age += dt;
+      this.localEmote.ttl -= dt;
+      if (this.localEmote.ttl <= 0) this.localEmote = null;
+    }
+
+    // 2. Throttled local pose broadcast (~20 Hz) + periodic hello keepalive
+    if (this.joined) {
+      this._poseAccum += dt;
+      this._helloAccum += dt;
+      if (this._dirtyPose && this._poseAccum >= 0.05) {
+        this._poseAccum = 0;
+        this._dirtyPose = false;
+        this.sendPacket({ type: "pose", pos3d: this.localPos3d, rotY: this.localRotY });
+      }
+      if (this._helloAccum >= 4.0) {
+        this._helloAccum = 0;
+        this.sendPacket({ type: "hello", wantReply: false, pos3d: this.localPos3d, rotY: this.localRotY });
+      }
+    }
+
+    // 3. Smooth peer interpolation + bot AI + bubble decay
+    const smooth = 1 - Math.exp(-12 * dt);
+    for (const [, p] of this.peers) {
+      if (p.isBot) {
+        p.botAngle = (p.botAngle || 0) + (p.botSpeed || 0.35) * dt;
+        p.botHopPhase = (p.botHopPhase || 0) + dt * 3.2;
+        const r = p.botRadius || 2.8;
+        const tx = Math.cos(p.botAngle) * r;
+        const tz = Math.sin(p.botAngle) * r;
+        const hop = Math.max(0, Math.sin(p.botHopPhase) - 0.86) * 2.2;
+        p.targetPos3d = [tx, -0.55 + hop, tz];
+        p.targetRotY = (-p.botAngle * 180 / Math.PI) % 360;
+        p.botActionTimer = (p.botActionTimer ?? 3) - dt;
+        if (p.botActionTimer <= 0) {
+          p.botActionTimer = 4.5 + Math.random() * 4.5;
+          if (Math.random() < 0.55) {
+            const em = BOT_EMOTES[Math.floor(Math.random() * BOT_EMOTES.length)];
+            this.handlePacket({ type: "emote", from: p.id, name: p.name, color: p.color, emote: em }, "bot");
+          } else {
+            const line = BOT_LINES[Math.floor(Math.random() * BOT_LINES.length)];
+            this.handlePacket({ type: "chat", from: p.id, name: p.name, color: p.color, text: line }, "bot");
+          }
+        }
+      }
+
+      for (let i = 0; i < 3; i++) {
+        p.pos3d[i] += (p.targetPos3d[i] - p.pos3d[i]) * smooth;
+      }
+      p.rotY += (p.targetRotY - p.rotY) * smooth;
+
+      if (p.chat) { p.chat.ttl -= dt; if (p.chat.ttl <= 0) p.chat = null; }
+      if (p.emote) { p.emote.age += dt; p.emote.ttl -= dt; if (p.emote.ttl <= 0) p.emote = null; }
+    }
+  }
+}
+
+// ============================================================================
 // 7. STUDIO UI, DUAL-LAYER RENDERING, BLENDER/MEDIA IMPORTS & MULTI-INPUT
 // ============================================================================
 const $ = (id) => document.getElementById(id);
@@ -2740,15 +3485,25 @@ function computeEffectiveCameraEye(s3) {
   return [tx + rx * scaleH, ty + ny, tz + rz * scaleH];
 }
 
+function project3DToScreen(pos3d, vp) {
+  const [x, y, z] = pos3d;
+  const w = vp[3]*x + vp[7]*y + vp[11]*z + vp[15];
+  if (w <= 0.1) return null;
+  const nx = (vp[0]*x + vp[4]*y + vp[8]*z + vp[12]) / w;
+  const ny = (vp[1]*x + vp[5]*y + vp[9]*z + vp[13]) / w;
+  if (nx < -1.15 || nx > 1.15 || ny < -1.15 || ny > 1.15) return null;
+  return [(nx * 0.5 + 0.5) * 960, (0.5 - ny * 0.5) * 540, w];
+}
+
 // Software 2D 3D fallback if WebGL2 unavailable
-function render3DSoftwareFallback(rt, entities3d) {
+function render3DSoftwareFallback(rt, entities3d, remotePeers = []) {
   const s3 = rt.scene3d;
   const eye = computeEffectiveCameraEye(s3);
   const vp = Mat4.mul(Mat4.perspective(s3.fov, 960 / 540, 0.1, 120), Mat4.lookAt(eye, s3.cameraLook));
-  for (const e of entities3d) {
-    const mesh = resolveMeshByName(e.mesh); if (!mesh) continue;
-    const mvp = Mat4.mul(vp, Mat4.model(e.pos3d, e.rot3d, e.scale3d));
-    ctx2d.strokeStyle = `rgba(${e.color[0]},${e.color[1]},${e.color[2]},0.85)`;
+  const drawWire = (mesh, pos, rot, scale, color) => {
+    if (!mesh) return;
+    const mvp = Mat4.mul(vp, Mat4.model(pos, rot, scale));
+    ctx2d.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},0.85)`;
     ctx2d.lineWidth = 1;
     const proj = (i) => {
       const x = mesh.positions[i*3], y = mesh.positions[i*3+1], z = mesh.positions[i*3+2];
@@ -2762,7 +3517,92 @@ function render3DSoftwareFallback(rt, entities3d) {
       if (a && b) { ctx2d.moveTo(a[0], a[1]); ctx2d.lineTo(b[0], b[1]); }
     }
     ctx2d.stroke();
+  };
+  for (const e of entities3d) drawWire(resolveMeshByName(e.mesh), e.pos3d, e.rot3d, e.scale3d, e.color);
+  for (const p of remotePeers) {
+    drawWire(BUILTIN_MESHES.cylinder, p.pos3d, [0, p.rotY || 0, 0], [0.55, 0.85, 0.55], p.color || [120, 200, 255]);
+    drawWire(BUILTIN_MESHES.sphere, [p.pos3d[0], p.pos3d[1] + 0.68, p.pos3d[2]], [0, 0, 0], [0.42, 0.42, 0.42], p.color || [120, 200, 255]);
   }
+}
+
+function drawAvatarOverlay(sx, sy, label, color, tag, chat, emote) {
+  ctx2d.save();
+  ctx2d.font = "600 12px system-ui, -apple-system, sans-serif";
+  const badgeText = tag ? `${label} · ${tag}` : label;
+  const tw = ctx2d.measureText(badgeText).width;
+  const pw = tw + 24, ph = 22;
+  const px = sx - pw / 2, py = sy - ph / 2;
+
+  ctx2d.fillStyle = "rgba(15, 23, 42, 0.84)";
+  ctx2d.strokeStyle = `rgba(${color[0]},${color[1]},${color[2]},0.75)`;
+  ctx2d.lineWidth = 1.25;
+  ctx2d.beginPath(); ctx2d.roundRect(px, py, pw, ph, 11); ctx2d.fill(); ctx2d.stroke();
+
+  ctx2d.fillStyle = `rgb(${color[0]},${color[1]},${color[2]})`;
+  ctx2d.beginPath(); ctx2d.arc(px + 10, sy, 4, 0, Math.PI * 2); ctx2d.fill();
+
+  ctx2d.fillStyle = "#f8fafc";
+  ctx2d.textAlign = "left";
+  ctx2d.textBaseline = "middle";
+  ctx2d.fillText(badgeText, px + 18, sy + 0.5);
+
+  if (chat && chat.text) {
+    const txt = chat.text.length > 26 ? chat.text.slice(0, 25) + "…" : chat.text;
+    ctx2d.font = "500 12px system-ui, -apple-system, sans-serif";
+    const cw = ctx2d.measureText(txt).width + 20, ch = 26;
+    const bx = Math.max(8, Math.min(952 - cw, sx - cw / 2)), by = py - ch - 8;
+    const alpha = Math.min(1, chat.ttl / 0.6);
+    ctx2d.globalAlpha = alpha;
+    ctx2d.fillStyle = "rgba(255, 255, 255, 0.94)";
+    ctx2d.strokeStyle = "rgba(15, 23, 42, 0.25)";
+    ctx2d.lineWidth = 1;
+    ctx2d.beginPath(); ctx2d.roundRect(bx, by, cw, ch, 10); ctx2d.fill(); ctx2d.stroke();
+    ctx2d.fillStyle = "#0f172a";
+    ctx2d.textAlign = "center";
+    ctx2d.fillText(txt, bx + cw / 2, by + ch / 2 + 0.5);
+    ctx2d.globalAlpha = 1;
+  }
+
+  if (emote && emote.text) {
+    const rise = Math.min(48, (emote.age || 0) * 24);
+    const alpha = Math.min(1, emote.ttl / 0.65);
+    ctx2d.globalAlpha = alpha;
+    ctx2d.font = "26px system-ui, apple color emoji, segoe ui emoji, sans-serif";
+    ctx2d.textAlign = "center";
+    ctx2d.textBaseline = "middle";
+    ctx2d.fillText(emote.text, sx, py - (chat ? 44 : 18) - rise);
+  }
+  ctx2d.restore();
+}
+
+function drawLobbyOverlays(rt, remotePeers) {
+  if (!lobby) return;
+  const s3 = rt.scene3d;
+  const eye = computeEffectiveCameraEye(s3);
+  const vp = Mat4.mul(Mat4.perspective(s3.fov, 960 / 540, 0.1, 120), Mat4.lookAt(eye, s3.cameraLook));
+
+  const items = [];
+  for (const p of remotePeers) {
+    const proj = project3DToScreen([p.pos3d[0], p.pos3d[1] + 1.18, p.pos3d[2]], vp);
+    if (proj) {
+      const tag = p.transport === "webrtc" ? "P2P" : p.transport === "bot" ? "模擬" : "多分頁";
+      items.push({ depth: proj[2], sx: proj[0], sy: proj[1], label: p.name, color: p.color, tag, chat: p.chat, emote: p.emote });
+    }
+  }
+  // Local player's avatar overlay (if MyAvatar sprite exists in scene)
+  const mySpIdx = rt.spriteNameToIdx.get("MyAvatar");
+  if (mySpIdx !== undefined) {
+    const me = rt.entities[mySpIdx];
+    if (me && me.visible && me.mesh) {
+      const proj = project3DToScreen([me.pos3d[0], me.pos3d[1] + 1.12, me.pos3d[2]], vp);
+      if (proj) {
+        items.push({ depth: proj[2], sx: proj[0], sy: proj[1], label: lobby.name, color: lobby.color, tag: "我", chat: lobby.localChat, emote: lobby.localEmote });
+      }
+    }
+  }
+  // Painter's order: draw farther nameplates first so closer peers stay legible
+  items.sort((a, b) => b.depth - a.depth);
+  for (const it of items) drawAvatarOverlay(it.sx, it.sy, it.label, it.color, it.tag, it.chat, it.emote);
 }
 
 function drawStage() {
@@ -2771,17 +3611,20 @@ function drawStage() {
 
   const ordered = rt.drawOrder();
   const entities3d = ordered.filter(([, e]) => e.mesh).map(([, e]) => e);
-  const has3D = entities3d.length > 0;
+  const remotePeers = lobby ? Array.from(lobby.peers.values()) : [];
+  const has3D = entities3d.length > 0 || remotePeers.length > 0;
 
   if (has3D && glRenderer.gl) {
-    glRenderer.render(rt, entities3d, resolveMeshByName);
+    glRenderer.render(rt, entities3d, resolveMeshByName, remotePeers);
     ctx2d.clearRect(0, 0, 960, 540);
   } else {
     const [bgR, bgG, bgB] = rt.background;
     ctx2d.fillStyle = `rgb(${bgR},${bgG},${bgB})`;
     ctx2d.fillRect(0, 0, 960, 540);
-    if (has3D) render3DSoftwareFallback(rt, entities3d);
+    if (has3D) render3DSoftwareFallback(rt, entities3d, remotePeers);
   }
+
+  if (has3D) drawLobbyOverlays(rt, remotePeers);
 
   const [cx, cy] = rt.camera;
   const toSX = (wx) => (wx - cx) + 480, toSY = (wy) => 270 - (wy - cy);
@@ -2910,6 +3753,111 @@ function syncInputModeUi(mode) {
   $("virtualJoyWrap").classList.toggle("flex", mode === "touch");
 }
 
+function applyLocalAvatarColor() {
+  const rt = state.runtime;
+  if (!rt || !lobby) return;
+  const idx = rt.spriteNameToIdx.get("MyAvatar");
+  if (idx !== undefined && rt.entities[idx]) {
+    rt.entities[idx].color = [...lobby.color];
+  }
+}
+
+function renderLobbyPeers() {
+  if (!lobby) return;
+  const total = 1 + lobby.peers.size;
+  const badge = $("lobbyCountBadge"); if (badge) badge.textContent = `(${total})`;
+  const sum = $("peerMeshSummary"); if (sum) sum.textContent = `${total} 人在線 · ${lobby._openRtcCount()} WebRTC`;
+  const list = $("lobbyPeersList"); if (!list) return;
+  list.innerHTML = "";
+
+  const addRow = (name, color, tag, idText) => {
+    const row = document.createElement("div");
+    row.className = "rounded-md border border-[var(--border)] bg-[var(--card)] px-2 py-1.5 flex items-center justify-between gap-2 text-xs";
+    const left = document.createElement("div"); left.className = "flex items-center gap-2 min-w-0";
+    const dot = document.createElement("span");
+    dot.className = "w-2.5 h-2.5 rounded-full shrink-0";
+    dot.style.background = `rgb(${color[0]},${color[1]},${color[2]})`;
+    const lbl = document.createElement("span"); lbl.className = "font-medium truncate"; lbl.textContent = name;
+    left.append(dot, lbl);
+    const right = document.createElement("span");
+    right.className = "font-mono text-[var(--muted-foreground)] shrink-0";
+    right.textContent = `${tag} · ${idText}`;
+    row.append(left, right);
+    list.appendChild(row);
+  };
+
+  addRow(`${lobby.name} (我)`, lobby.color, lobby.joined ? "本機" : "離線", lobby.myId);
+  for (const [, p] of lobby.peers) {
+    const tag = p.transport === "webrtc" ? "WebRTC P2P" : p.transport === "bot" ? "模擬訪客" : "多分頁 P2P";
+    addRow(p.name, p.color, tag, p.id.slice(0, 8));
+  }
+}
+
+function appendLobbyChatRow(entry) {
+  const feed = $("lobbyChatFeed"); if (!feed) return;
+  const row = document.createElement("div");
+  row.className = "leading-snug break-words";
+  const timeSpan = document.createElement("span");
+  timeSpan.className = "text-[var(--muted-foreground)] mr-1";
+  timeSpan.textContent = `[${entry.time}]`;
+  const who = document.createElement("span");
+  who.className = "font-semibold mr-1";
+  who.style.color = `rgb(${entry.color[0]},${entry.color[1]},${entry.color[2]})`;
+  who.textContent = `${entry.sender}:`;
+  const msg = document.createElement("span");
+  msg.textContent = entry.text;
+  row.append(timeSpan, who, msg);
+  feed.appendChild(row);
+  while (feed.children.length > 60) feed.removeChild(feed.firstChild);
+  feed.scrollTop = feed.scrollHeight;
+}
+
+const lobby = new P2PLobbyManager({
+  onPeerListChange: () => renderLobbyPeers(),
+  onChatAppend: (entry) => appendLobbyChatRow(entry),
+  onStatusChange: (text, ok) => {
+    const el = $("lobbyStatusBadge");
+    if (el) { el.textContent = text; el.style.color = ok ? "var(--success)" : "var(--muted-foreground)"; }
+  },
+  onRtcStateChange: (text) => {
+    const el = $("rtcStateTag");
+    if (el) el.textContent = text;
+  },
+  onRenderModeRemote: (mode, fromName) => {
+    if (!$("chkSyncRender")?.checked) return;
+    if (state.runtime && RENDER_MODE_INT[mode] !== undefined) {
+      state.runtime.scene3d.renderMode = mode;
+      $("renderModeSelect").value = mode;
+      drawStage();
+      renderInspectorBar();
+      logConsole(`[P2P 大廳] ${fromName} 將渲染模式切換為 ${mode}`);
+    }
+  },
+  onCustomEvent: (event, payload, fromName) => {
+    if (state.runtime) state.runtime.pendingBroadcasts.push(`net:${event}`);
+    logConsole(`[P2P 事件] ${fromName} → net:${event} (${payload})`);
+  },
+  onWorkSyncReceived: (pkt, fromName) => {
+    if (Array.isArray(pkt.models)) {
+      for (const m of pkt.models) {
+        if (!m?.key || !Array.isArray(m.pos) || !Array.isArray(m.idx)) continue;
+        try {
+          const mesh = normalizeAndComputeNormals(m.pos, null, m.idx, 2.0);
+          const existing = state.assets.models.find(x => x.key === m.key);
+          if (existing) existing.mesh = mesh;
+          else state.assets.models.push({ id: state.assets.nextId++, key: m.key, filename: m.filename || `${m.key}.glb`, mesh });
+        } catch (_) {}
+      }
+      renderAssetsPane();
+    }
+    if (typeof pkt.source === "string" && pkt.source.trim()) {
+      loadSource(pkt.source, false);
+      lobby.appendChat("系統", `已接收並載入 ${fromName} 分享的作品！`, [56, 189, 248]);
+    }
+  },
+  onLog: logConsole,
+});
+
 function compileAndRun(resetLog = true) {
   try {
     stopAllSounds();
@@ -2924,10 +3872,31 @@ function compileAndRun(resetLog = true) {
         callAiProvider(sys, prompt).then(done).catch(err => done(`[AI 錯誤] ${err.message || err}`));
       },
       onModeChange: (kind, val) => {
-        if (kind === "render") $("renderModeSelect").value = val;
+        if (kind === "render") {
+          $("renderModeSelect").value = val;
+          if ($("chkSyncRender")?.checked && lobby.joined) lobby.broadcastRenderMode(val);
+        }
         if (kind === "input") syncInputModeUi(val);
       },
+      onNet: (action, a1, a2) => {
+        switch (action) {
+          case "join":
+            if ($("lobbyRoom")) $("lobbyRoom").value = a1 || "gallery-01";
+            lobby.join(a1 || "gallery-01");
+            return null;
+          case "leave": lobby.leave(); return null;
+          case "pose": lobby.syncLocalPose(a1, a2); return null;
+          case "chat": lobby.sendChat(a1); return null;
+          case "emote": lobby.sendEmote(a1); return null;
+          case "send": lobby.sendCustom(a1, a2); return null;
+          case "peer_count": return lobby.peerCount;
+          case "my_id": return lobby.myId;
+          case "last_msg": return lobby.lastCustomMsg;
+          default: return null;
+        }
+      },
     });
+    applyLocalAvatarColor();
     state.paused = false; state.inspectedEntityId = null;
     $("btnPause").textContent = "⏸ 暫停";
     $("statOps").textContent = String(prog.opCount);
@@ -2938,6 +3907,7 @@ function compileAndRun(resetLog = true) {
     saveAutosave();
     renderGlobalsBar();
     renderInspectorBar();
+    renderLobbyPeers();
     drawStage();
   } catch (err) {
     showError(String(err.message || err));
@@ -2983,6 +3953,7 @@ function stmtCategory(s) {
   if ("If" in s || "Repeat" in s || "Forever" in s || "While" in s || "Wait" in s || "WaitUntil" in s || "Broadcast" in s || "Return" in s) return "ctrl";
   if ("Call" in s) {
     const n = s.Call[0];
+    if (["net_join","net_leave","net_send","net_sync_pos","net_chat","net_emote"].includes(n)) return "net";
     if (["set_pos3d","move3d","set_rot3d","rotate3d","set_scale3d","set_mesh","set_render_mode","camera3d_pos","camera3d_look","camera3d_fov","light3d"].includes(n)) return "threed";
     if (["ai_ask","ai_clear"].includes(n)) return "ai";
     if (["set_input_mode"].includes(n)) return "input";
@@ -3464,7 +4435,11 @@ function tickLoop(now) {
   if (state.runtime && !state.paused) {
     const STEP = 1 / 60;
     state.accum += dt;
-    while (state.accum >= STEP) { state.runtime.frame(STEP); state.accum -= STEP; }
+    while (state.accum >= STEP) {
+      state.runtime.frame(STEP);
+      lobby.tick(STEP);
+      state.accum -= STEP;
+    }
     drawStage();
     if (state.runtime.frames % 6 === 0) {
       $("statFps").textContent = String(Math.round(state.fpsEma));
@@ -3481,13 +4456,94 @@ document.querySelectorAll(".tab-btn").forEach(btn => {
   btn.onclick = () => {
     const target = btn.dataset.tab;
     document.querySelectorAll(".tab-btn").forEach(b => b.dataset.active = String(b === btn));
-    ["blocks","assets","ai","script","bytecode","json"].forEach(t => $(`pane-${t}`).classList.toggle("hidden", t !== target));
+    ["lobby","blocks","assets","ai","script","bytecode","json"].forEach(t => $(`pane-${t}`).classList.toggle("hidden", t !== target));
   };
 });
 
+// Multiplayer P2P Lobby Controls
+$("btnLobbyJoin").onclick = () => {
+  lobby.updateIdentity($("lobbyName").value, $("lobbyColor").value);
+  lobby.join($("lobbyRoom").value);
+  applyLocalAvatarColor();
+  drawStage();
+};
+$("lobbyName").onchange = () => { lobby.updateIdentity($("lobbyName").value, $("lobbyColor").value); drawStage(); };
+$("lobbyColor").oninput = () => { lobby.updateIdentity($("lobbyName").value, $("lobbyColor").value); applyLocalAvatarColor(); drawStage(); };
+$("btnSpawnBots").onclick = () => { ensureAudioCtx(); lobby.spawnBots(); playSoundByName("chime"); drawStage(); };
+$("btnClearBots").onclick = () => { lobby.clearBots(); drawStage(); };
+$("btnBroadcastWork").onclick = () => {
+  if (!state.project) return;
+  lobby.broadcastWork(printProject(state.project), state.assets.models);
+  playSoundByName("powerup");
+};
+
+$("btnRtcHost").onclick = async () => {
+  try {
+    showError("");
+    const code = await lobby.createHostOffer();
+    $("rtcSignalBox").value = code;
+    $("rtcSignalBox").select?.();
+  } catch (err) {
+    showError(`建立 WebRTC 邀請碼失敗：${err.message || err}`);
+  }
+};
+$("btnRtcGuest").onclick = async () => {
+  try {
+    showError("");
+    const code = await lobby.joinWithOffer($("rtcSignalBox").value);
+    $("rtcSignalBox").value = code;
+    $("rtcSignalBox").select?.();
+  } catch (err) {
+    showError(`加入邀請碼失敗：${err.message || err}`);
+  }
+};
+$("btnRtcAccept").onclick = async () => {
+  try {
+    showError("");
+    await lobby.acceptGuestAnswer($("rtcSignalBox").value);
+  } catch (err) {
+    showError(`完成 WebRTC 連線失敗：${err.message || err}`);
+  }
+};
+$("btnRtcCopy").onclick = () => {
+  const val = $("rtcSignalBox").value.trim();
+  if (!val) return;
+  navigator.clipboard?.writeText(val).catch(() => {});
+  $("btnRtcCopy").textContent = "已複製 ✓";
+  setTimeout(() => { $("btnRtcCopy").textContent = "複製下方代碼"; }, 1200);
+};
+
+document.querySelectorAll(".emote-btn").forEach(btn => {
+  btn.onclick = () => {
+    ensureAudioCtx();
+    lobby.sendEmote(btn.dataset.emote);
+    playSoundByName("chime");
+    drawStage();
+  };
+});
+function submitLobbyChat() {
+  const inp = $("lobbyChatInput");
+  const txt = inp.value.trim();
+  if (!txt) return;
+  inp.value = "";
+  lobby.sendChat(txt);
+  playSoundByName("click");
+  drawStage();
+}
+$("btnLobbySendChat").onclick = submitLobbyChat;
+$("lobbyChatInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") { e.preventDefault(); submitLobbyChat(); }
+});
+window.addEventListener("beforeunload", () => lobby.leave());
+
 // Render Mode & Input Mode Selectors
 $("renderModeSelect").onchange = (e) => {
-  if (state.runtime) { state.runtime.scene3d.renderMode = e.target.value; drawStage(); renderInspectorBar(); }
+  if (state.runtime) {
+    state.runtime.scene3d.renderMode = e.target.value;
+    if ($("chkSyncRender")?.checked && lobby.joined) lobby.broadcastRenderMode(e.target.value);
+    drawStage();
+    renderInspectorBar();
+  }
 };
 $("inputModeSelect").onchange = (e) => {
   const mode = e.target.value;
@@ -3538,7 +4594,7 @@ $("btnAiGenerate").onclick = async () => {
   updateAiConfigFromUi();
   const prompt = $("aiPromptInput").value.trim() || "做一個 3D 卡通旋轉甜甜圈並支援方向鍵與手把移動";
   $("btnAiGenerate").disabled = true; $("btnAiGenerate").textContent = "AI 生成中…";
-  const sys = `你是 BlockForge 遊戲腳本專家。只輸出合法的 .bf 腳本程式碼（不要 markdown code fence 或解說）。可用語法：global x = 0, sprite Name { var v = 0 when start { ... } when tick { ... } when key "space" { ... } }。3D API: set_mesh("cube"|"sphere"|"torus"|"pyramid"|"plane"), set_render_mode("lit"|"toon"|"wireframe"|"flat"|"normal"|"points"), set_pos3d(x,y,z), move3d(dx,dy,dz), rotate3d(rx,ry,rz), set_scale3d(x,y,z), camera3d_pos(x,y,z), camera3d_look(x,y,z), axis("move_x"), axis("move_y"), action_down("jump"), say(speaker,text), ai_ask(sys,q), wait until ai_done(), ai_result()。`;
+  const sys = `你是 BlockForge 遊戲腳本專家。只輸出合法的 .bf 腳本程式碼（不要 markdown code fence 或解說）。可用語法：global x = 0, sprite Name { var v = 0 when start { ... } when tick { ... } when key "space" { ... } }。3D API: set_mesh("cube"|"sphere"|"torus"|"pyramid"|"plane"), set_render_mode("lit"|"toon"|"wireframe"|"flat"|"normal"|"points"), set_pos3d(x,y,z), move3d(dx,dy,dz), rotate3d(rx,ry,rz), set_scale3d(x,y,z), camera3d_pos(x,y,z), camera3d_look(x,y,z), axis("move_x"), axis("move_y"), action_down("jump"), say(speaker,text), ai_ask(sys,q), wait until ai_done(), ai_result(), net_join(room), net_sync_pos(), net_chat(msg), net_emote(emoji)。`;
   try {
     let raw = await callAiProvider(sys, prompt);
     raw = raw.replace(/^```[a-zA-Z]*\s*/m, "").replace(/```\s*$/m, "").trim();
@@ -3576,7 +4632,7 @@ $("btnRun").onclick = () => {
 };
 $("btnSyncFromText").onclick = () => { pushHistory(); loadSource($("scriptEditor").value, false); };
 $("btnPause").onclick = () => { state.paused = !state.paused; $("btnPause").textContent = state.paused ? "▶ 繼續" : "⏸ 暫停"; drawStage(); };
-$("btnStep").onclick = () => { if (!state.runtime) return; state.paused = true; $("btnPause").textContent = "▶ 繼續"; state.runtime.frame(1 / 60); drawStage(); renderGlobalsBar(); renderInspectorBar(); };
+$("btnStep").onclick = () => { if (!state.runtime) return; state.paused = true; $("btnPause").textContent = "▶ 繼續"; state.runtime.frame(1 / 60); lobby.tick(1 / 60); drawStage(); renderGlobalsBar(); renderInspectorBar(); };
 $("btnUndo").onclick = doUndo;
 $("btnRedo").onclick = doRedo;
 $("btnMute").onclick = () => { state.muted = !state.muted; if (state.muted) stopAllSounds(); $("btnMute").textContent = state.muted ? "🔇 靜音" : "🔊 音效開"; };
@@ -3748,9 +4804,11 @@ document.querySelectorAll(".vkey-btn").forEach(btn => {
 
 window.addEventListener("themechange", drawStage);
 
-// Boot with 3D Showcase
+// Boot directly into Multiplayer 3D P2P Showcase Lobby with 3 interactive visitors
 renderAssetsPane();
-loadSource(EXAMPLES.scene3d, true);
+loadSource(EXAMPLES.lobby3d, true);
+lobby.spawnBots();
+drawStage();
 requestAnimationFrame(tickLoop);
 </script>
 </body>

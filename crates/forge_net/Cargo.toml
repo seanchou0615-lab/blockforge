@@ -1,0 +1,10 @@
+[package]
+name = "forge_net"
+description = "BlockForge P2P multiplayer gallery lobby protocol, peer interpolation, chat and emotes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
